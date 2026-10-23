@@ -1,0 +1,324 @@
+using System;
+using System.Collections;
+using System.Globalization;
+using UnityEngine;
+
+// Token: 0x02000283 RID: 643
+public class AvatarColorCtrl : MonoBehaviour
+{
+	// Token: 0x0600113C RID: 4412 RVA: 0x000830B0 File Offset: 0x000814B0
+	private void Init()
+	{
+		if (this._Inited)
+		{
+			return;
+		}
+		this._Inited = true;
+		if (this.SkinnedMesh == null)
+		{
+			Debug.LogError("SkinnedMeshRenderer==null, setup this first");
+			return;
+		}
+		this.SMR = this.SkinnedMesh.GetComponent<SkinnedMeshRenderer>();
+		for (int i = 0; i < this.Textures1.Length; i++)
+		{
+			Texture texture = this.Textures1[i];
+			if (texture)
+			{
+				string name = texture.name;
+				this.TEX1[name] = texture;
+				this.tCount++;
+			}
+		}
+		for (int j = 0; j < this.Textures2.Length; j++)
+		{
+			Texture texture = this.Textures2[j];
+			if (texture)
+			{
+				string name2 = texture.name;
+				this.TEX2[name2] = texture;
+			}
+		}
+		for (int k = 0; k < this.RGBMask1.Length; k++)
+		{
+			Texture texture = this.RGBMask1[k];
+			if (texture)
+			{
+				string name3 = texture.name;
+				this.RGB1[name3] = texture;
+			}
+		}
+		for (int l = 0; l < this.RGBMask2.Length; l++)
+		{
+			Texture texture = this.RGBMask2[l];
+			if (texture)
+			{
+				string name4 = texture.name;
+				this.RGB2[name4] = texture;
+			}
+		}
+	}
+
+	// Token: 0x0600113D RID: 4413 RVA: 0x0008323C File Offset: 0x0008163C
+	public void SetColor(string ciuch1, string ciuch2, string sc1, string sc2, string sc3, string sc4)
+	{
+		this.SetColor(ciuch1, ciuch2, sc1, true, sc2, true, sc3, true, sc4, true);
+	}
+
+	// Token: 0x0600113E RID: 4414 RVA: 0x0008325C File Offset: 0x0008165C
+	public void SetColor(string ciuch1, string ciuch2, string sc1, bool CCC1, string sc2, bool CCC2, string sc3, bool CCC3, string sc4, bool CCC4)
+	{
+		this.Init();
+		this.bCanChangeColor1 = CCC1;
+		this.bCanChangeColor2 = CCC2;
+		this.bCanChangeColor3 = CCC3;
+		this.bCanChangeColor4 = CCC4;
+		if (this.SMR == null)
+		{
+			Debug.LogWarning("SMR == null");
+			return;
+		}
+		RgbMaskCtrl component = base.GetComponent<RgbMaskCtrl>();
+		bool flag = true;
+		if (this.MaterialNrColor1 < 0)
+		{
+			flag = false;
+		}
+		if (flag && this.TEX1[this.PrefixTextureName1 + ciuch1] == null)
+		{
+			flag = false;
+		}
+		this.Ciuch1 = ((!flag) ? "Default" : ciuch1);
+		string text = this.PrefixTextureName1 + this.Ciuch1;
+		if (this.MaterialNrColor1 >= 0)
+		{
+			Material material = this.SMR.materials[this.MaterialNrColor1];
+			if (this.TEX1[text] != null)
+			{
+				material.mainTexture = (Texture)this.TEX1[text];
+			}
+			if (this.RGB1[text + "_RGB"] != null)
+			{
+				material.SetTexture("_MaskTex", (Texture)this.RGB1[text + "_RGB"]);
+			}
+		}
+		bool flag2 = true;
+		if (this.MaterialNrColor2 < 0)
+		{
+			flag2 = false;
+		}
+		if (flag2 && this.TEX2[this.PrefixTextureName2 + ciuch1] != null)
+		{
+			ciuch2 = ciuch1;
+		}
+		if (flag2 && this.TEX2[this.PrefixTextureName2 + ciuch2] == null)
+		{
+			flag2 = false;
+		}
+		this.Ciuch2 = ((!flag2) ? "Default" : ciuch2);
+		string text2 = this.PrefixTextureName2 + this.Ciuch2;
+		if (this.MaterialNrColor2 >= 0)
+		{
+			Material material2 = this.SMR.materials[this.MaterialNrColor2];
+			if (this.TEX2[text2] != null)
+			{
+				material2.mainTexture = (Texture)this.TEX2[text2];
+			}
+			if (this.RGB2[text2 + "_RGB"] != null)
+			{
+				material2.SetTexture("_MaskTex", (Texture)this.RGB2[text2 + "_RGB"]);
+			}
+		}
+		if (this.MaterialNrColor1 < 0)
+		{
+			this.bCanChangeColor1 = false;
+		}
+		if (!this.bCanChangeColor1)
+		{
+			sc1 = "ffffff";
+		}
+		if (this.MaterialNrColor1 >= 0)
+		{
+			if (component != null)
+			{
+				component.SetCiuch1(sc1);
+			}
+			else
+			{
+				this.SMR.materials[this.MaterialNrColor1].color = this.HexToColor(sc1);
+			}
+		}
+		if (this.MaterialNrColor2 < 0)
+		{
+			this.bCanChangeColor2 = false;
+		}
+		if (!this.bCanChangeColor2)
+		{
+			sc2 = "ffffff";
+		}
+		if (this.MaterialNrColor2 >= 0)
+		{
+			if (component != null)
+			{
+				component.SetCiuch2(sc2);
+			}
+			else
+			{
+				this.SMR.materials[this.MaterialNrColor2].color = this.HexToColor(sc2);
+			}
+		}
+		if (this.MaterialNrColor3 < 0)
+		{
+			this.bCanChangeColor3 = false;
+		}
+		if (!this.bCanChangeColor3)
+		{
+			sc3 = "ffffff";
+		}
+		if (this.MaterialNrColor3 >= 0)
+		{
+			if (component != null)
+			{
+				component.SetCiuch3(sc3);
+			}
+			else
+			{
+				this.SMR.materials[this.MaterialNrColor3].color = this.HexToColor(sc3);
+			}
+		}
+		if (this.MaterialNrColor4 < 0)
+		{
+			this.bCanChangeColor4 = false;
+		}
+		if (!this.bCanChangeColor4)
+		{
+			sc4 = "ffffff";
+		}
+		if (this.MaterialNrColor4 >= 0)
+		{
+			if (component != null)
+			{
+				component.SetCiuch4(sc4);
+			}
+			else
+			{
+				this.SMR.materials[this.MaterialNrColor4].color = this.HexToColor(sc4);
+			}
+		}
+	}
+
+	// Token: 0x0600113F RID: 4415 RVA: 0x00083651 File Offset: 0x00081A51
+	public bool canChangeColor1()
+	{
+		return this.bCanChangeColor1;
+	}
+
+	// Token: 0x06001140 RID: 4416 RVA: 0x00083659 File Offset: 0x00081A59
+	public bool canChangeColor2()
+	{
+		return this.bCanChangeColor2;
+	}
+
+	// Token: 0x06001141 RID: 4417 RVA: 0x00083661 File Offset: 0x00081A61
+	public bool canChangeColor3()
+	{
+		return this.bCanChangeColor3;
+	}
+
+	// Token: 0x06001142 RID: 4418 RVA: 0x00083669 File Offset: 0x00081A69
+	public bool canChangeColor4()
+	{
+		return this.bCanChangeColor4;
+	}
+
+	// Token: 0x06001143 RID: 4419 RVA: 0x00083674 File Offset: 0x00081A74
+	private string ColorToHex(Color32 color)
+	{
+		return color.r.ToString("X2") + color.g.ToString("X2") + color.b.ToString("X2");
+	}
+
+	// Token: 0x06001144 RID: 4420 RVA: 0x000836BC File Offset: 0x00081ABC
+	private Color HexToColor(string hex)
+	{
+		byte r = byte.Parse(hex.Substring(0, 2), NumberStyles.HexNumber);
+		byte g = byte.Parse(hex.Substring(2, 2), NumberStyles.HexNumber);
+		byte b = byte.Parse(hex.Substring(4, 2), NumberStyles.HexNumber);
+		return new Color32(r, g, b, byte.MaxValue);
+	}
+
+	// Token: 0x04000FBD RID: 4029
+	public Transform SkinnedMesh;
+
+	// Token: 0x04000FBE RID: 4030
+	public int MaterialNrColor1;
+
+	// Token: 0x04000FBF RID: 4031
+	public int MaterialNrColor2 = 1;
+
+	// Token: 0x04000FC0 RID: 4032
+	public int MaterialNrColor3 = -1;
+
+	// Token: 0x04000FC1 RID: 4033
+	public int MaterialNrColor4 = -1;
+
+	// Token: 0x04000FC2 RID: 4034
+	public string PrefixTextureName1;
+
+	// Token: 0x04000FC3 RID: 4035
+	public string PrefixTextureName2;
+
+	// Token: 0x04000FC4 RID: 4036
+	public Texture[] Textures1;
+
+	// Token: 0x04000FC5 RID: 4037
+	public Texture[] RGBMask1;
+
+	// Token: 0x04000FC6 RID: 4038
+	public Texture[] Textures2;
+
+	// Token: 0x04000FC7 RID: 4039
+	public Texture[] RGBMask2;
+
+	// Token: 0x04000FC8 RID: 4040
+	private Hashtable TEX1 = new Hashtable();
+
+	// Token: 0x04000FC9 RID: 4041
+	private Hashtable TEX2 = new Hashtable();
+
+	// Token: 0x04000FCA RID: 4042
+	private Hashtable RGB1 = new Hashtable();
+
+	// Token: 0x04000FCB RID: 4043
+	private Hashtable RGB2 = new Hashtable();
+
+	// Token: 0x04000FCC RID: 4044
+	private SkinnedMeshRenderer SMR;
+
+	// Token: 0x04000FCD RID: 4045
+	[HideInInspector]
+	public bool bCanChangeColor1 = true;
+
+	// Token: 0x04000FCE RID: 4046
+	[HideInInspector]
+	public bool bCanChangeColor2 = true;
+
+	// Token: 0x04000FCF RID: 4047
+	[HideInInspector]
+	public bool bCanChangeColor3 = true;
+
+	// Token: 0x04000FD0 RID: 4048
+	[HideInInspector]
+	public bool bCanChangeColor4 = true;
+
+	// Token: 0x04000FD1 RID: 4049
+	public int tCount;
+
+	// Token: 0x04000FD2 RID: 4050
+	public string Ciuch1 = "Default";
+
+	// Token: 0x04000FD3 RID: 4051
+	public string Ciuch2 = "Default";
+
+	// Token: 0x04000FD4 RID: 4052
+	private bool _Inited;
+}

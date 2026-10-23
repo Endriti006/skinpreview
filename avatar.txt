@@ -1,0 +1,211 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Text.RegularExpressions;
+using UnityEngine;
+
+// Token: 0x02000282 RID: 642
+public class Avatar : MonoBehaviour
+{
+	// Token: 0x06001134 RID: 4404 RVA: 0x00082AFC File Offset: 0x00080EFC
+	public void Init(bool isEditor)
+	{
+		if (!isEditor)
+		{
+			this.GUIGC = GUIGameController.getInstance();
+		}
+		Regex regex = new Regex("Head|head");
+		Regex regex2 = new Regex("RightHand|R Hand|RHand|Hand.R");
+		Regex regex3 = new Regex("LeftHand|L Hand|LHand|Hand.L");
+		Regex regex4 = new Regex("RightFoot|R Foot|RLegFoot|Foot.R");
+		Regex regex5 = new Regex("LeftFoot|L Foot|LLegFoot|Foot.L");
+		Component[] componentsInChildren = base.GetComponentsInChildren(typeof(Transform));
+		foreach (Transform transform in componentsInChildren)
+		{
+			if (regex2.IsMatch(transform.name) && this.Hand_R == null)
+			{
+				this.Hand_R = transform;
+			}
+			else if (regex3.IsMatch(transform.name) && this.Hand_L == null)
+			{
+				this.Hand_L = transform;
+			}
+			else if (regex.IsMatch(transform.name) && this.Head == null)
+			{
+				this.Head = transform;
+			}
+			else if (regex4.IsMatch(transform.name) && this.RightFoot == null)
+			{
+				this.RightFoot = transform;
+			}
+			else if (regex5.IsMatch(transform.name) && this.LeftFoot == null)
+			{
+				this.LeftFoot = transform;
+			}
+		}
+		this.Bones = new Hashtable();
+		this.Bones.Add("Root", base.transform);
+		if (this.Head != null)
+		{
+			this.Bones.Add("Head", this.Head);
+		}
+		if (this.Hand_R != null)
+		{
+			this.Bones.Add("Hand_R", this.Hand_R);
+		}
+		if (this.Hand_L != null)
+		{
+			this.Bones.Add("Hand_L", this.Hand_L);
+		}
+	}
+
+	// Token: 0x06001135 RID: 4405 RVA: 0x00082D10 File Offset: 0x00081110
+	public bool setInHand(string type)
+	{
+		this.unsetInHand();
+		if (!this.Hand_R || type == string.Empty)
+		{
+			return false;
+		}
+		GameObject gameObject = AssetsCtrl.Spawn("in_hands", type);
+		if (gameObject == null)
+		{
+			return false;
+		}
+		Transform transform = gameObject.transform;
+		transform.name = type;
+		transform.parent = this.Hand_R;
+		Transform transform2 = this.Hand_R.Find("InHand");
+		if (transform2 == null)
+		{
+			return false;
+		}
+		Transform transform3 = transform.Find("InHand");
+		transform.localPosition = transform2.localPosition;
+		transform.localRotation = transform2.localRotation;
+		if (transform3 != null)
+		{
+			Debug.Log("Drag weszlo");
+			transform.localRotation = transform3.localRotation;
+			transform.localPosition -= transform3.localPosition;
+		}
+		AudioSource component = transform.GetComponent<AudioSource>();
+		if (component != null)
+		{
+			component.mute = !this.GUIGC.isSfxSoundEnabled();
+		}
+		this.inHand_R = transform;
+		if (this.inHand_R)
+		{
+			this.inHand_R.gameObject.SetActive(true);
+			return true;
+		}
+		return false;
+	}
+
+	// Token: 0x06001136 RID: 4406 RVA: 0x00082E4A File Offset: 0x0008124A
+	public void unsetInHand()
+	{
+		if (this.inHand_R)
+		{
+			AssetsCtrl.Return(this.inHand_R.gameObject);
+			this.inHand_R = null;
+		}
+	}
+
+	// Token: 0x06001137 RID: 4407 RVA: 0x00082E74 File Offset: 0x00081274
+	public void InitFootStep()
+	{
+		Debug.Log("Init foot step");
+		if (this.RightFoot != null)
+		{
+			FootStepCtrl footStepCtrl = this.RightFoot.gameObject.AddComponent<FootStepCtrl>();
+		}
+		if (this.LeftFoot != null)
+		{
+			FootStepCtrl footStepCtrl2 = this.LeftFoot.gameObject.AddComponent<FootStepCtrl>();
+		}
+	}
+
+	// Token: 0x06001138 RID: 4408 RVA: 0x00082ECF File Offset: 0x000812CF
+	public Vector3 getHeadPos()
+	{
+		return this.Head.position;
+	}
+
+	// Token: 0x06001139 RID: 4409 RVA: 0x00082EDC File Offset: 0x000812DC
+	public void CleanAllProps()
+	{
+		foreach (Transform transform in this.PROBS)
+		{
+			transform.gameObject.SetActive(false);
+		}
+	}
+
+	// Token: 0x0600113A RID: 4410 RVA: 0x00082F40 File Offset: 0x00081340
+	public void AddProps(string b, string p)
+	{
+		if (!this.Bones.ContainsKey(b))
+		{
+			return;
+		}
+		Transform transform = (Transform)this.Bones[b];
+		Transform transform2 = transform.Find(p);
+		if (transform2 == null)
+		{
+			GameObject gameObject = AssetsCtrl.Spawn("props", p);
+			Transform transform3 = gameObject.transform;
+			if (transform3 == null)
+			{
+				return;
+			}
+			PosRot posRot = new PosRot(transform3);
+			if (AssetsCtrl.StartingPosition.ContainsKey(p))
+			{
+				AssetsCtrl.StartingPosition.TryGetValue(p, out posRot);
+			}
+			transform2 = UnityEngine.Object.Instantiate<Transform>(transform3, Vector3.zero, Quaternion.identity);
+			transform2.parent = transform;
+			transform2.localPosition = posRot.Position;
+			transform2.localRotation = posRot.Rotation;
+		}
+		transform2.gameObject.SetActive(true);
+		if (!this.PROBS.Contains(transform2))
+		{
+			this.PROBS.Add(transform2);
+		}
+	}
+
+	// Token: 0x04000FB3 RID: 4019
+	public Transform Hand_R;
+
+	// Token: 0x04000FB4 RID: 4020
+	public Transform Hand_L;
+
+	// Token: 0x04000FB5 RID: 4021
+	public Transform Head;
+
+	// Token: 0x04000FB6 RID: 4022
+	public Transform RightFoot;
+
+	// Token: 0x04000FB7 RID: 4023
+	public Transform LeftFoot;
+
+	// Token: 0x04000FB8 RID: 4024
+	[HideInInspector]
+	public bool initFootStep;
+
+	// Token: 0x04000FB9 RID: 4025
+	[HideInInspector]
+	public GUIGameController GUIGC;
+
+	// Token: 0x04000FBA RID: 4026
+	private Hashtable Bones;
+
+	// Token: 0x04000FBB RID: 4027
+	private List<Transform> PROBS = new List<Transform>();
+
+	// Token: 0x04000FBC RID: 4028
+	[HideInInspector]
+	public Transform inHand_R;
+}

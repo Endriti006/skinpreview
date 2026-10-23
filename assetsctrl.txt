@@ -1,0 +1,875 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using System.Reflection;
+using System.Runtime.CompilerServices;
+using UnityEngine;
+using UnityEngine.Networking;
+using UnityEngine.SceneManagement;
+
+// Token: 0x0200020B RID: 523
+public class AssetsCtrl : MonoBehaviour
+{
+	// Token: 0x06000E58 RID: 3672 RVA: 0x0007003F File Offset: 0x0006E43F
+	private void Awake()
+	{
+		AssetsCtrl.Instance = this;
+	}
+
+	// Token: 0x06000E59 RID: 3673 RVA: 0x00070047 File Offset: 0x0006E447
+	public static void Init(string AssetBundlesPath)
+	{
+		AssetsCtrl.isServer = false;
+		AssetsCtrl.setAssetBundlePath(AssetBundlesPath);
+		AssetsCtrl._PrepareAll = true;
+		AssetsCtrl.tryInit = true;
+	}
+
+	// Token: 0x06000E5A RID: 3674 RVA: 0x00070061 File Offset: 0x0006E461
+	public void Update()
+	{
+		if (AssetsCtrl.tryInit)
+		{
+			AssetsCtrl.tryInit = false;
+			base.StartCoroutine(this.INIT());
+		}
+	}
+
+	// Token: 0x06000E5B RID: 3675 RVA: 0x00070080 File Offset: 0x0006E480
+	protected IEnumerator INIT()
+	{
+		foreach (KeyValuePair<string, AssetBundle> keyValuePair in AssetsCtrl.ASSETS)
+		{
+			keyValuePair.Value.Unload(false);
+		}
+		AssetsCtrl.ASSETS = new Dictionary<string, AssetBundle>();
+		while (!Caching.ready)
+		{
+			yield return null;
+		}
+		yield return base.StartCoroutine(AssetsCtrl.LoadManifests());
+		if (!AssetsCtrl.ManifestsLoaded)
+		{
+			yield break;
+		}
+		yield return base.StartCoroutine(this.genBundles());
+		if (AssetsCtrl.onComplete != null)
+		{
+			AssetsCtrl.onComplete();
+		}
+		yield return null;
+		yield break;
+	}
+
+	// Token: 0x06000E5C RID: 3676 RVA: 0x0007009B File Offset: 0x0006E49B
+	private static void setAssetBundlePath(string abp)
+	{
+		AssetsCtrl._AssetBundlePath = abp;
+		AssetsCtrl._AssetBundlePath = AssetsCtrl._AssetBundlePath.Replace("\\", "/");
+	}
+
+	// Token: 0x06000E5D RID: 3677 RVA: 0x000700BC File Offset: 0x0006E4BC
+	protected static IEnumerator LoadManifests()
+	{
+		char[] delimiterChars = new char[]
+		{
+			'\n',
+			'\t'
+		};
+		string ListPath = AssetsCtrl._AssetBundlePath + AssetsCtrl.Platform + "/list.txt";
+		Debug.Log(ListPath);
+		int maxRetries = 5;
+		float retryDelay = 2f;
+		string fileContents = string.Empty;
+		int attempts = 0;
+		while (attempts < maxRetries && fileContents == string.Empty)
+		{
+			using (UnityWebRequest www = UnityWebRequest.Get(ListPath))
+			{
+				www.timeout = 60;
+				yield return www.SendWebRequest();
+				if (www.isNetworkError || www.isHttpError)
+				{
+					attempts++;
+					if (attempts >= maxRetries)
+					{
+						if (AssetsCtrl.onError != null)
+						{
+							AssetsCtrl.onError("ERROR: Download list, try later. \n" + www.error);
+						}
+						yield break;
+					}
+					if (AssetsCtrl.onError != null)
+					{
+						AssetsCtrl.onError(string.Concat(new object[]
+						{
+							"ERROR: Download list (",
+							attempts,
+							")\n",
+							www.error
+						}));
+					}
+					yield return new WaitForSeconds(retryDelay);
+				}
+				else
+				{
+					fileContents = www.downloadHandler.text;
+				}
+			}
+		}
+		string[] lines = fileContents.Split(delimiterChars, StringSplitOptions.RemoveEmptyEntries);
+		AssetsCtrl.Log("lines.Length: " + lines.Length);
+		List<string> Names = new List<string>();
+		foreach (string text in lines)
+		{
+			string text2 = text.Trim();
+			if (!(text2 == string.Empty))
+			{
+				Names.Add(text2);
+			}
+		}
+		int All = Names.Count;
+		int Curent = 0;
+		foreach (string name in Names)
+		{
+			string url = string.Concat(new string[]
+			{
+				AssetsCtrl._AssetBundlePath,
+				AssetsCtrl.Platform,
+				"/",
+				name,
+				"/",
+				name
+			});
+			AssetsCtrl.Log("ManifestFile:" + url);
+			UnityWebRequest uwr = UnityWebRequest.GetAssetBundle(url, 0U);
+			uwr.SendWebRequest();
+			while (!uwr.isDone)
+			{
+				yield return null;
+			}
+			AssetBundle assetBundle = DownloadHandlerAssetBundle.GetContent(uwr);
+			AssetBundleManifest abm = assetBundle.LoadAsset<AssetBundleManifest>("AssetBundleManifest");
+			Curent++;
+			AssetsCtrl.Manifest bundle = new AssetsCtrl.Manifest();
+			bundle.Asset = abm;
+			bundle.Name = name;
+			bundle.Url = string.Concat(new string[]
+			{
+				AssetsCtrl._AssetBundlePath,
+				AssetsCtrl.Platform,
+				"/",
+				name,
+				"/"
+			});
+			bundle.Bundles = abm.GetAllAssetBundles();
+			AssetsCtrl.MANIFESTS.Add(bundle);
+			AssetsCtrl.Log("Manifest Name: " + bundle.Name);
+			AssetsCtrl.onProgressDownloadManifest(bundle.Name, Curent, All);
+			yield return null;
+		}
+		AssetsCtrl.ManifestsLoaded = true;
+		AssetsCtrl.Log("Manifests Downloaded");
+		yield return null;
+		yield break;
+	}
+
+	// Token: 0x06000E5E RID: 3678 RVA: 0x000700D0 File Offset: 0x0006E4D0
+	protected IEnumerator genBundles()
+	{
+		yield return null;
+		if (AssetsCtrl.MANIFESTS.Count == 0)
+		{
+			yield break;
+		}
+		int Curent = 0;
+		int All = 0;
+		foreach (AssetsCtrl.Manifest manifest in AssetsCtrl.MANIFESTS)
+		{
+			manifest.toDownload = new List<string>();
+			foreach (string text in manifest.Bundles)
+			{
+				Hash128 assetBundleHash = new Hash128((uint)UnityEngine.Random.Range(0, int.MaxValue), (uint)UnityEngine.Random.Range(0, int.MaxValue), (uint)UnityEngine.Random.Range(0, int.MaxValue), (uint)UnityEngine.Random.Range(0, int.MaxValue));
+				if (manifest.Asset != null)
+				{
+					assetBundleHash = manifest.Asset.GetAssetBundleHash(text);
+				}
+				List<Hash128> list = new List<Hash128>();
+				Caching.GetCachedVersions(text, list);
+				if (manifest.Asset == null || !list.Contains(assetBundleHash))
+				{
+					manifest.toDownload.Add(text);
+				}
+			}
+		}
+		foreach (AssetsCtrl.Manifest manifest2 in AssetsCtrl.MANIFESTS)
+		{
+			All += manifest2.toDownload.Count;
+		}
+		foreach (AssetsCtrl.Manifest i in AssetsCtrl.MANIFESTS)
+		{
+			foreach (string assetBundleName in i.toDownload)
+			{
+				Curent++;
+				string aBN = assetBundleName.ToLower();
+				Hash128 Hash = new Hash128((uint)UnityEngine.Random.Range(0, int.MaxValue), (uint)UnityEngine.Random.Range(0, int.MaxValue), (uint)UnityEngine.Random.Range(0, int.MaxValue), (uint)UnityEngine.Random.Range(0, int.MaxValue));
+				if (i.Asset != null)
+				{
+					Hash = i.Asset.GetAssetBundleHash(aBN);
+				}
+				string url = i.Url + aBN;
+				AssetsCtrl.Log("Download: " + url);
+				bool AllOK = false;
+				int tryTime = 5;
+				float lastDataTime = Time.time;
+				float idleTimeout = 10f;
+				UnityWebRequest request;
+				for (;;)
+				{
+					int num;
+					tryTime = (num = tryTime) - 1;
+					if (num < 0)
+					{
+						break;
+					}
+					request = UnityWebRequest.GetAssetBundle(url, Hash, 0U);
+					request.SendWebRequest();
+					while (!request.isDone)
+					{
+						if (AssetsCtrl.onProgressDownload != null)
+						{
+							AssetsCtrl.onProgressDownload(aBN, Curent, All, request.downloadProgress);
+						}
+						if (Time.time - lastDataTime > idleTimeout)
+						{
+							goto Block_21;
+						}
+						if (request.downloadedBytes > 0UL)
+						{
+							lastDataTime = Time.time;
+						}
+						yield return null;
+					}
+					if (AssetsCtrl.onProgressDownload != null)
+					{
+						AssetsCtrl.onProgressDownload(aBN, Curent, All, 1f);
+					}
+					if (!request.isNetworkError && !request.isHttpError)
+					{
+						goto IL_540;
+					}
+					Debug.LogError(string.Concat(new object[]
+					{
+						"request.isNetworkError: ",
+						request.isNetworkError,
+						", request.isHttpError: ",
+						request.isHttpError,
+						", request.error: ",
+						request.error
+					}));
+					if (AssetsCtrl.onError != null)
+					{
+						AssetsCtrl.onError("ERROR Download: " + aBN);
+					}
+					Caching.ClearCachedVersion(url, Hash);
+				}
+				IL_565:
+				if (!AllOK)
+				{
+					if (AssetsCtrl.onError != null)
+					{
+						AssetsCtrl.onError("ERROR Download: " + aBN);
+					}
+					yield break;
+				}
+				continue;
+				IL_540:
+				AllOK = true;
+				goto IL_565;
+				Block_21:
+				Debug.LogError("ERROR: Timeout " + idleTimeout + "s.");
+				if (AssetsCtrl.onError != null)
+				{
+					AssetsCtrl.onError(string.Concat(new object[]
+					{
+						"ERROR: Timeout ",
+						aBN,
+						" ",
+						idleTimeout,
+						"s. Restart game."
+					}));
+				}
+				request.Abort();
+				yield break;
+			}
+		}
+		Curent = 0;
+		All = 0;
+		foreach (AssetsCtrl.Manifest manifest3 in AssetsCtrl.MANIFESTS)
+		{
+			All += manifest3.Bundles.Length;
+		}
+		foreach (AssetsCtrl.Manifest j in AssetsCtrl.MANIFESTS)
+		{
+			foreach (string assetBundleName2 in j.Bundles)
+			{
+				Curent++;
+				string aBN2 = assetBundleName2.ToLower();
+				AssetsCtrl.Log("assetBundleName: " + aBN2);
+				Hash128 Hash2 = new Hash128((uint)UnityEngine.Random.Range(0, int.MaxValue), (uint)UnityEngine.Random.Range(0, int.MaxValue), (uint)UnityEngine.Random.Range(0, int.MaxValue), (uint)UnityEngine.Random.Range(0, int.MaxValue));
+				if (j.Asset != null)
+				{
+					Hash2 = j.Asset.GetAssetBundleHash(aBN2);
+				}
+				string url2 = j.Url + aBN2;
+				AssetsCtrl.Log(url2);
+				UnityWebRequest request2 = UnityWebRequest.GetAssetBundle(url2, Hash2, 0U);
+				yield return request2.SendWebRequest();
+				AssetBundle bundle = DownloadHandlerAssetBundle.GetContent(request2);
+				string raBN = aBN2;
+				if (raBN == "in_hands" || raBN == "world")
+				{
+					string[] allAssetNames = bundle.GetAllAssetNames();
+					foreach (string text2 in allAssetNames)
+					{
+						string text3 = Path.GetFileNameWithoutExtension(text2).ToLower();
+						AssetsCtrl.ASSETS.Add(text3, bundle);
+						AssetsCtrl.Log("ADD: " + text2 + " to " + text3);
+					}
+				}
+				AssetsCtrl.ASSETS.Add(raBN, bundle);
+				if (AssetsCtrl.onProgressLoad != null)
+				{
+					AssetsCtrl.onProgressLoad(aBN2, Curent, All, (float)Curent / (float)All);
+				}
+			}
+		}
+		yield return null;
+		yield break;
+	}
+
+	// Token: 0x06000E5F RID: 3679 RVA: 0x000700E4 File Offset: 0x0006E4E4
+	public static void LoadSceneAsync(string scene, LoadSceneMode loadSceneMode = LoadSceneMode.Single)
+	{
+		AssetsCtrl.Mapa = scene;
+		AssetsCtrl.Instance.StartCoroutine(AssetsCtrl.Instance.proc_LoadSceneAsync(scene, loadSceneMode));
+	}
+
+	// Token: 0x06000E60 RID: 3680 RVA: 0x00070104 File Offset: 0x0006E504
+	private IEnumerator proc_LoadSceneAsync(string scene, LoadSceneMode loadSceneMode)
+	{
+		if (AssetsCtrl.onSceneLoadInit != null)
+		{
+			AssetsCtrl.onSceneLoadInit();
+		}
+		if (AssetsCtrl.onSceneLoadProgress != null)
+		{
+			AssetsCtrl.onSceneLoadProgress(scene, 0f);
+		}
+		AssetsCtrl.Log(" SceneManager.LoadSceneAsync(scene)");
+		AsyncOperation asyncLoad;
+		try
+		{
+			asyncLoad = SceneManager.LoadSceneAsync(scene);
+		}
+		catch (Exception o)
+		{
+			AssetsCtrl.Log(o);
+			yield break;
+		}
+		asyncLoad.allowSceneActivation = true;
+		while (!asyncLoad.isDone)
+		{
+			float progress = asyncLoad.progress;
+			AssetsCtrl.Log("Progress: " + progress);
+			if (AssetsCtrl.onSceneLoadProgress != null)
+			{
+				AssetsCtrl.onSceneLoadProgress(scene, progress);
+			}
+			yield return null;
+		}
+		if (AssetsCtrl.onSceneLoadProgress != null)
+		{
+			AssetsCtrl.onSceneLoadProgress(scene, 1f);
+		}
+		if (AssetsCtrl.onSceneLoadComplete != null)
+		{
+			AssetsCtrl.onSceneLoadComplete();
+		}
+		yield break;
+	}
+
+	// Token: 0x06000E61 RID: 3681 RVA: 0x00070120 File Offset: 0x0006E520
+	public static void Add(GameObject go, bool MustInstiantate = true)
+	{
+		Asset a = new Asset("Dynamic", go.name);
+		AssetsCtrl.Add(go, a, MustInstiantate);
+	}
+
+	// Token: 0x06000E62 RID: 3682 RVA: 0x00070148 File Offset: 0x0006E548
+	public static void Add(GameObject go, Asset A, bool MustInstiantate = true)
+	{
+		if (MustInstiantate)
+		{
+			if (AssetsCtrl._PREFABS.Count(A) != 0)
+			{
+				return;
+			}
+			if (!AssetsCtrl.StartingPosition.ContainsKey(go.name))
+			{
+				AssetsCtrl.StartingPosition.Add(go.name, new PosRot(go));
+			}
+			GameObject gameObject = UnityEngine.Object.Instantiate<GameObject>(go, new Vector3(-1000f, -1000f, -1000f), Quaternion.identity);
+			gameObject.name = go.name;
+			UnityEngine.Object.DontDestroyOnLoad(gameObject);
+			go = gameObject;
+		}
+		Asset asset = go.GetComponent<Asset>();
+		if (asset == null)
+		{
+			asset = go.AddComponent<Asset>();
+		}
+		asset.set(A);
+		go.SetActive(false);
+		AssetsCtrl._PREFABS.Add(go, asset);
+	}
+
+	// Token: 0x06000E63 RID: 3683 RVA: 0x00070208 File Offset: 0x0006E608
+	public static bool Spawn(GameObject go, out GameObject GO)
+	{
+		Asset a = new Asset("Dynamic", go.name);
+		AssetsCtrl.Add(go, a, true);
+		return AssetsCtrl.Spawn(a, out GO);
+	}
+
+	// Token: 0x06000E64 RID: 3684 RVA: 0x00070238 File Offset: 0x0006E638
+	public static bool Spawn(Asset A, out GameObject GO)
+	{
+		GO = AssetsCtrl._POOL.TryGet(A);
+		if (GO != null)
+		{
+			return true;
+		}
+		GO = AssetsCtrl._PREFABS.TryGet(A);
+		if (GO != null)
+		{
+			return false;
+		}
+		GameObject gameObject = AssetsCtrl._PREFABS.TryPeek(A);
+		if (gameObject == null)
+		{
+			gameObject = AssetsCtrl.get(A);
+			AssetsCtrl.Add(gameObject, A, true);
+			gameObject = AssetsCtrl._PREFABS.TryPeek(A);
+			if (gameObject == null)
+			{
+				Debug.Log("MEGA BLAD W AssetCtrl");
+			}
+		}
+		GO = UnityEngine.Object.Instantiate<GameObject>(gameObject, new Vector3(-1000f, -1000f, -1000f), Quaternion.identity);
+		GO.name = gameObject.name;
+		return false;
+	}
+
+	// Token: 0x06000E65 RID: 3685 RVA: 0x000702F7 File Offset: 0x0006E6F7
+	public static GameObject Spawn(string assetName)
+	{
+		return AssetsCtrl.Spawn(new Asset(assetName.ToLower(), assetName));
+	}
+
+	// Token: 0x06000E66 RID: 3686 RVA: 0x0007030A File Offset: 0x0006E70A
+	public static GameObject Spawn(string assetBundleName, string assetName)
+	{
+		return AssetsCtrl.Spawn(new Asset(assetBundleName, assetName));
+	}
+
+	// Token: 0x06000E67 RID: 3687 RVA: 0x00070318 File Offset: 0x0006E718
+	public static GameObject Spawn(Asset A)
+	{
+		GameObject gameObject = AssetsCtrl._POOL.TryGet(A);
+		if (gameObject != null)
+		{
+			return gameObject;
+		}
+		GameObject gameObject2 = AssetsCtrl._PREFABS.TryPeek(A);
+		if (gameObject2 == null)
+		{
+			gameObject2 = AssetsCtrl.get(A);
+			if (!gameObject2)
+			{
+				Debug.Log(">>>>>>>>>>>  BRAK: " + A.Bundle + ", " + A.Name);
+			}
+			AssetsCtrl.Add(gameObject2, A, true);
+			gameObject2 = AssetsCtrl._PREFABS.TryPeek(A);
+			if (gameObject2 == null)
+			{
+				AssetsCtrl.LogError("MEGA BLAD W AssetCtrl");
+			}
+		}
+		gameObject = UnityEngine.Object.Instantiate<GameObject>(gameObject2, new Vector3(-1000f, -1000f, -1000f), Quaternion.identity);
+		gameObject.name = gameObject2.name;
+		return gameObject;
+	}
+
+	// Token: 0x06000E68 RID: 3688 RVA: 0x000703E0 File Offset: 0x0006E7E0
+	public static GameObject SpawnParticle(Transform t, Vector3 Pos, Quaternion Rot)
+	{
+		GameObject gameObject;
+		bool flag = AssetsCtrl.Spawn(t.gameObject, out gameObject);
+		if (gameObject == null)
+		{
+			return null;
+		}
+		gameObject.transform.position = Pos;
+		gameObject.transform.rotation = Rot;
+		gameObject.SetActive(true);
+		ParticleSystem particleSystem = gameObject.GetComponent<ParticleSystem>();
+		if (particleSystem == null)
+		{
+			particleSystem = gameObject.GetComponentInChildren<ParticleSystem>();
+		}
+		if (particleSystem != null)
+		{
+			ParticleCtrl particleCtrl = null;
+			if (!flag)
+			{
+				particleCtrl = gameObject.AddComponent<ParticleCtrl>();
+				ParticleCtrl particleCtrl2 = particleCtrl;
+				Delegate onEnd = particleCtrl2.onEnd;
+				if (AssetsCtrl.<>f__mg$cache0 == null)
+				{
+					AssetsCtrl.<>f__mg$cache0 = new Action<GameObject>(AssetsCtrl.Return);
+				}
+				particleCtrl2.onEnd = (Action<GameObject>)Delegate.Combine(onEnd, AssetsCtrl.<>f__mg$cache0);
+			}
+			if (particleCtrl == null)
+			{
+				particleCtrl = gameObject.GetComponent<ParticleCtrl>();
+			}
+			if (particleCtrl != null)
+			{
+				particleCtrl.init();
+			}
+			particleSystem.Play();
+		}
+		return gameObject;
+	}
+
+	// Token: 0x06000E69 RID: 3689 RVA: 0x000704BC File Offset: 0x0006E8BC
+	public static void Return(GameObject go)
+	{
+		go.SetActive(false);
+		Asset component = go.GetComponent<Asset>();
+		if (component == null)
+		{
+			UnityEngine.Object.Destroy(go);
+			return;
+		}
+		go.transform.parent = null;
+		AssetsCtrl._POOL.Add(go, component);
+	}
+
+	// Token: 0x06000E6A RID: 3690 RVA: 0x00070502 File Offset: 0x0006E902
+	public static void Clear()
+	{
+		AssetsCtrl._PREFABS.Clear();
+		AssetsCtrl._POOL.Clear();
+	}
+
+	// Token: 0x06000E6B RID: 3691 RVA: 0x00070518 File Offset: 0x0006E918
+	public static GameObject get(string assetBundleName, string assetName)
+	{
+		return AssetsCtrl.get<GameObject>(assetBundleName, assetName);
+	}
+
+	// Token: 0x06000E6C RID: 3692 RVA: 0x00070521 File Offset: 0x0006E921
+	public static GameObject get(Asset asset)
+	{
+		return AssetsCtrl.get<GameObject>(asset.Bundle, asset.Name);
+	}
+
+	// Token: 0x06000E6D RID: 3693 RVA: 0x00070534 File Offset: 0x0006E934
+	public static T get<T>(string assetBundleName, string assetName) where T : UnityEngine.Object
+	{
+		try
+		{
+			if (!AssetsCtrl.ASSETS.ContainsKey(assetBundleName))
+			{
+				return (T)((object)null);
+			}
+			AssetBundle assetBundle = AssetsCtrl.ASSETS[assetBundleName];
+			if (!assetBundle.Contains(assetName))
+			{
+				return (T)((object)null);
+			}
+			return assetBundle.LoadAsset<T>(assetName);
+		}
+		catch (Exception ex)
+		{
+			AssetsCtrl.LogError(string.Concat(new object[]
+			{
+				"assetBundleName: ",
+				assetBundleName,
+				", assetName: ",
+				assetName,
+				", EXCEPTION: ",
+				ex
+			}));
+		}
+		return (T)((object)null);
+	}
+
+	// Token: 0x06000E6E RID: 3694 RVA: 0x000705E0 File Offset: 0x0006E9E0
+	public static List<T> getAll<T>(string AssetBundleName)
+	{
+		if (!AssetsCtrl.ASSETS.ContainsKey(AssetBundleName))
+		{
+			Debug.LogError("BRAK ASSET BUNDLA: " + AssetBundleName);
+			return null;
+		}
+		object[] array = AssetsCtrl.ASSETS[AssetBundleName].LoadAllAssets(typeof(T));
+		List<T> list = new List<T>();
+		foreach (object obj in array)
+		{
+			list.Add((T)((object)obj));
+		}
+		return list;
+	}
+
+	// Token: 0x06000E6F RID: 3695 RVA: 0x00070664 File Offset: 0x0006EA64
+	public static void Log(object o)
+	{
+		string name = MethodBase.GetCurrentMethod().DeclaringType.Name;
+		if (AssetsCtrl.onLog != null)
+		{
+			AssetsCtrl.onLog(string.Format("<color={1}><b>[{0}]:</b></color> " + o, name, "orange"));
+		}
+	}
+
+	// Token: 0x06000E70 RID: 3696 RVA: 0x000706AC File Offset: 0x0006EAAC
+	public static void LogError(object o)
+	{
+		string name = MethodBase.GetCurrentMethod().DeclaringType.Name;
+		if (AssetsCtrl.onLogError != null)
+		{
+			AssetsCtrl.onLogError(string.Format("<color={1}><b>[{0} ERROR]:</b></color> " + o, name, "red"));
+		}
+	}
+
+	// Token: 0x17000230 RID: 560
+	// (get) Token: 0x06000E71 RID: 3697 RVA: 0x000706F3 File Offset: 0x0006EAF3
+	public static string Platform
+	{
+		get
+		{
+			if (AssetsCtrl._Platform != null)
+			{
+				return AssetsCtrl._Platform;
+			}
+			AssetsCtrl._Platform = "Win";
+			if (Application.platform == RuntimePlatform.OSXEditor || Application.platform == RuntimePlatform.OSXPlayer)
+			{
+				AssetsCtrl._Platform = "Mac";
+			}
+			return AssetsCtrl._Platform;
+		}
+	}
+
+	// Token: 0x04000DD8 RID: 3544
+	protected static AssetsCtrl Instance;
+
+	// Token: 0x04000DD9 RID: 3545
+	private static string _AssetBundlePath = string.Empty;
+
+	// Token: 0x04000DDA RID: 3546
+	private static string _ManifestFile = string.Empty;
+
+	// Token: 0x04000DDB RID: 3547
+	private static bool isServer = false;
+
+	// Token: 0x04000DDC RID: 3548
+	private static bool _PrepareAll = false;
+
+	// Token: 0x04000DDD RID: 3549
+	private static bool tryInit = false;
+
+	// Token: 0x04000DDE RID: 3550
+	private static Dictionary<string, AssetBundle> ASSETS = new Dictionary<string, AssetBundle>();
+
+	// Token: 0x04000DDF RID: 3551
+	private static AssetsCtrl.Pool _PREFABS = new AssetsCtrl.Pool(1);
+
+	// Token: 0x04000DE0 RID: 3552
+	private static AssetsCtrl.Pool _POOL = new AssetsCtrl.Pool(0);
+
+	// Token: 0x04000DE1 RID: 3553
+	public static Action onComplete;
+
+	// Token: 0x04000DE2 RID: 3554
+	public static Action onSceneLoadInit;
+
+	// Token: 0x04000DE3 RID: 3555
+	public static Action<string, float> onSceneLoadProgress;
+
+	// Token: 0x04000DE4 RID: 3556
+	public static Action onSceneLoadComplete;
+
+	// Token: 0x04000DE5 RID: 3557
+	public static Action<string, int, int, float> onProgressDownload;
+
+	// Token: 0x04000DE6 RID: 3558
+	public static Action<string, int, int, float> onProgressLoad;
+
+	// Token: 0x04000DE7 RID: 3559
+	public static Action<string, int, int> onProgressDownloadManifest;
+
+	// Token: 0x04000DE8 RID: 3560
+	public static Action<string> onError;
+
+	// Token: 0x04000DE9 RID: 3561
+	public static Action<object> onLog;
+
+	// Token: 0x04000DEA RID: 3562
+	public static Action<object> onLogError;
+
+	// Token: 0x04000DEB RID: 3563
+	public List<Transform> Prefabs;
+
+	// Token: 0x04000DEC RID: 3564
+	private static Dictionary<Type, Transform> PrefabsByType;
+
+	// Token: 0x04000DED RID: 3565
+	public static string Mapa = string.Empty;
+
+	// Token: 0x04000DEE RID: 3566
+	public static Dictionary<string, PosRot> StartingPosition = new Dictionary<string, PosRot>();
+
+	// Token: 0x04000DEF RID: 3567
+	private static bool ManifestsLoaded = false;
+
+	// Token: 0x04000DF0 RID: 3568
+	private static List<AssetsCtrl.Manifest> MANIFESTS = new List<AssetsCtrl.Manifest>();
+
+	// Token: 0x04000DF1 RID: 3569
+	private static string _Platform = null;
+
+	// Token: 0x04000DF2 RID: 3570
+	[CompilerGenerated]
+	private static Action<GameObject> <>f__mg$cache0;
+
+	// Token: 0x0200020C RID: 524
+	private class Pool
+	{
+		// Token: 0x06000E73 RID: 3699 RVA: 0x000707B1 File Offset: 0x0006EBB1
+		public Pool(int minMustStay)
+		{
+			this._MinMustStay = minMustStay;
+		}
+
+		// Token: 0x06000E74 RID: 3700 RVA: 0x000707CC File Offset: 0x0006EBCC
+		private ConcurrentQueue<Asset> getPool(Asset A)
+		{
+			ConcurrentQueue<Asset> concurrentQueue;
+			if (!this._DATA.ContainsKey(A.PoolName))
+			{
+				concurrentQueue = new ConcurrentQueue<Asset>();
+				this._DATA.Add(A.PoolName, concurrentQueue);
+			}
+			else
+			{
+				concurrentQueue = this._DATA[A.PoolName];
+			}
+			return concurrentQueue;
+		}
+
+		// Token: 0x06000E75 RID: 3701 RVA: 0x00070820 File Offset: 0x0006EC20
+		public void Add(GameObject go, Asset A)
+		{
+			ConcurrentQueue<Asset> pool = this.getPool(A);
+			go.SetActive(false);
+			Asset asset = go.GetComponent<Asset>();
+			if (asset == null)
+			{
+				asset = go.AddComponent<Asset>();
+			}
+			asset.set(A);
+			pool.Enqueue(asset);
+		}
+
+		// Token: 0x06000E76 RID: 3702 RVA: 0x00070864 File Offset: 0x0006EC64
+		public GameObject TryGet(Asset A)
+		{
+			GameObject result = null;
+			ConcurrentQueue<Asset> pool = this.getPool(A);
+			Asset asset = null;
+			while (pool.Count > this._MinMustStay && pool.TryDequeue(out asset))
+			{
+				if (asset != null && asset.gameObject != null)
+				{
+					return asset.gameObject;
+				}
+			}
+			return result;
+		}
+
+		// Token: 0x06000E77 RID: 3703 RVA: 0x000708C8 File Offset: 0x0006ECC8
+		public int Count(Asset A)
+		{
+			ConcurrentQueue<Asset> pool = this.getPool(A);
+			return pool.Count;
+		}
+
+		// Token: 0x06000E78 RID: 3704 RVA: 0x000708E4 File Offset: 0x0006ECE4
+		public GameObject TryPeek(Asset A)
+		{
+			GameObject result = null;
+			ConcurrentQueue<Asset> pool = this.getPool(A);
+			Asset asset;
+			if (!pool.TryPeek(out asset))
+			{
+				return result;
+			}
+			if (asset == null)
+			{
+				return null;
+			}
+			if (asset.gameObject == null)
+			{
+				return null;
+			}
+			return asset.gameObject;
+		}
+
+		// Token: 0x06000E79 RID: 3705 RVA: 0x00070931 File Offset: 0x0006ED31
+		public void Clear()
+		{
+			this._DATA = new Dictionary<string, ConcurrentQueue<Asset>>();
+		}
+
+		// Token: 0x04000DF3 RID: 3571
+		private Dictionary<string, ConcurrentQueue<Asset>> _DATA = new Dictionary<string, ConcurrentQueue<Asset>>();
+
+		// Token: 0x04000DF4 RID: 3572
+		private int _MinMustStay;
+	}
+
+	// Token: 0x0200020D RID: 525
+	private class Manifest
+	{
+		// Token: 0x04000DF5 RID: 3573
+		public string Name;
+
+		// Token: 0x04000DF6 RID: 3574
+		public AssetBundleManifest Asset;
+
+		// Token: 0x04000DF7 RID: 3575
+		public string Url;
+
+		// Token: 0x04000DF8 RID: 3576
+		public string[] Bundles;
+
+		// Token: 0x04000DF9 RID: 3577
+		public List<string> toDownload = new List<string>();
+	}
+}

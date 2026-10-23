@@ -1,0 +1,1346 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Text.RegularExpressions;
+using UnityEngine;
+
+// Token: 0x02000277 RID: 631
+public class Spawner : MonoBehaviour
+{
+	// Token: 0x0600109E RID: 4254 RVA: 0x0007D59B File Offset: 0x0007B99B
+	public static Spawner getInstance()
+	{
+		return Spawner.instance;
+	}
+
+	// Token: 0x0600109F RID: 4255 RVA: 0x0007D5A4 File Offset: 0x0007B9A4
+	private void Start()
+	{
+		Spawner.instance = this;
+		this.WObyWID = new Dictionary<int, woInfo>();
+		this.CLEAN_PREFABS = new Dictionary<string, Dictionary<string, List<Transform>>>();
+		this.POOL = new Dictionary<string, Dictionary<string, List<woInfo>>>();
+		this.InitSounds();
+		this.FighterFXbyName = new Hashtable();
+		for (int i = 0; i < this.FighterFX.Length; i++)
+		{
+			Transform transform = this.FighterFX[i];
+			string name = transform.name;
+			this.FighterFXbyName[name] = transform;
+		}
+	}
+
+	// Token: 0x060010A0 RID: 4256 RVA: 0x0007D61F File Offset: 0x0007BA1F
+	private void Update()
+	{
+	}
+
+	// Token: 0x060010A1 RID: 4257 RVA: 0x0007D624 File Offset: 0x0007BA24
+	private void TouchPool(string g, string n)
+	{
+		if (!this.POOL.ContainsKey(g))
+		{
+			this.POOL.Add(g, new Dictionary<string, List<woInfo>>());
+		}
+		if (!this.POOL[g].ContainsKey(n))
+		{
+			this.POOL[g].Add(n, new List<woInfo>());
+		}
+	}
+
+	// Token: 0x060010A2 RID: 4258 RVA: 0x0007D684 File Offset: 0x0007BA84
+	private void TouchCleanPrefabs(string g, string n)
+	{
+		if (!this.CLEAN_PREFABS.ContainsKey(g))
+		{
+			this.CLEAN_PREFABS.Add(g, new Dictionary<string, List<Transform>>());
+		}
+		if (!this.CLEAN_PREFABS[g].ContainsKey(n))
+		{
+			this.CLEAN_PREFABS[g].Add(n, new List<Transform>());
+		}
+	}
+
+	// Token: 0x060010A3 RID: 4259 RVA: 0x0007D6E4 File Offset: 0x0007BAE4
+	private woInfo genWO(string g, string n)
+	{
+		this.TouchPool(g, n);
+		woInfo woInfo = null;
+		object obj = this.POOL[g][n];
+		lock (obj)
+		{
+			if (this.POOL[g][n].Count > 0)
+			{
+				woInfo = this.POOL[g][n][0];
+				this.POOL[g][n].RemoveAt(0);
+				woInfo.isFromPool = true;
+				woInfo.FromPoolCounter++;
+			}
+		}
+		if (woInfo == null)
+		{
+			this.TouchCleanPrefabs(g, n);
+			object obj2 = this.CLEAN_PREFABS[g][n];
+			lock (obj2)
+			{
+				Transform transform = null;
+				if (this.CLEAN_PREFABS[g][n].Count > 1)
+				{
+					transform = this.CLEAN_PREFABS[g][n][1];
+					this.CLEAN_PREFABS[g][n].RemoveAt(1);
+				}
+				else if (this.CLEAN_PREFABS[g][n].Count == 1)
+				{
+					transform = UnityEngine.Object.Instantiate<Transform>(this.CLEAN_PREFABS[g][n][0], new Vector3(-1000f, -1000f, -1000f), Quaternion.identity);
+				}
+				if (transform != null)
+				{
+					woInfo = this.prepareWO(transform);
+					woInfo.isFromPool = false;
+					woInfo.isPooled = true;
+					woInfo.PoolGroup = g;
+					woInfo.PoolName = n;
+				}
+			}
+		}
+		if (woInfo == null)
+		{
+			woInfo = this.prepareWO(n);
+			woInfo.isFromPool = false;
+			woInfo.isPooled = true;
+			woInfo.PoolGroup = g;
+			woInfo.PoolName = n;
+		}
+		return woInfo;
+	}
+
+	// Token: 0x060010A4 RID: 4260 RVA: 0x0007D8E4 File Offset: 0x0007BCE4
+	private woInfo prepareWO(string n)
+	{
+		GameObject gameObject = AssetsCtrl.Spawn(n.ToLower(), n);
+		Transform transform = gameObject.transform;
+		return this.prepareWO(transform);
+	}
+
+	// Token: 0x060010A5 RID: 4261 RVA: 0x0007D90C File Offset: 0x0007BD0C
+	private woInfo prepareWO(Transform t)
+	{
+		Animation component = t.GetComponent<Animation>();
+		Transform transform = UnityEngine.Object.Instantiate<Transform>(this.FighterPrefab, new Vector3(-1000f, -1000f, -1000f), Quaternion.identity);
+		woInfo component2 = transform.GetComponent<woInfo>();
+		t.name = "Avatar";
+		t.parent = transform;
+		t.localPosition = Vector3.zero;
+		t.localRotation = Quaternion.identity;
+		component2.Anim = t.GetComponent<Animator>();
+		component2.Avatar = t;
+		component2.Avatar.gameObject.SetActive(true);
+		return component2;
+	}
+
+	// Token: 0x060010A6 RID: 4262 RVA: 0x0007D99C File Offset: 0x0007BD9C
+	private void InitSounds()
+	{
+		this.SoundsByName = new Hashtable();
+		for (int i = 0; i < this.Sounds.Length; i++)
+		{
+			Transform transform = this.Sounds[i];
+			string name = transform.name;
+			this.SoundsByName[name] = transform;
+		}
+	}
+
+	// Token: 0x060010A7 RID: 4263 RVA: 0x0007D9EA File Offset: 0x0007BDEA
+	public Transform getSound(string name)
+	{
+		return (Transform)this.SoundsByName[name];
+	}
+
+	// Token: 0x060010A8 RID: 4264 RVA: 0x0007D9FD File Offset: 0x0007BDFD
+	public bool LevelActive()
+	{
+		return this.isLevelActive;
+	}
+
+	// Token: 0x060010A9 RID: 4265 RVA: 0x0007DA05 File Offset: 0x0007BE05
+	public bool LevelActive(bool a)
+	{
+		this.isLevelActive = a;
+		return this.isLevelActive;
+	}
+
+	// Token: 0x060010AA RID: 4266 RVA: 0x0007DA14 File Offset: 0x0007BE14
+	public static void addWO(woInfo woi)
+	{
+		Spawner.instance.WObyWID.Add(woi.WID, woi);
+	}
+
+	// Token: 0x060010AB RID: 4267 RVA: 0x0007DA2C File Offset: 0x0007BE2C
+	public static woInfo getWO(int wid)
+	{
+		woInfo result;
+		Spawner.instance.WObyWID.TryGetValue(wid, out result);
+		return result;
+	}
+
+	// Token: 0x060010AC RID: 4268 RVA: 0x0007DA4D File Offset: 0x0007BE4D
+	public static bool existWO(int wid)
+	{
+		return Spawner.instance.WObyWID.ContainsKey(wid);
+	}
+
+	// Token: 0x060010AD RID: 4269 RVA: 0x0007DA5F File Offset: 0x0007BE5F
+	public void removeWO(int wid)
+	{
+		if (Spawner.existWO(wid))
+		{
+			Spawner.instance.WObyWID.Remove(wid);
+		}
+	}
+
+	// Token: 0x060010AE RID: 4270 RVA: 0x0007DA7D File Offset: 0x0007BE7D
+	public static woInfo getMe()
+	{
+		return Spawner.getWO(Me.WID);
+	}
+
+	// Token: 0x060010AF RID: 4271 RVA: 0x0007DA8C File Offset: 0x0007BE8C
+	public IEnumerator SpawnOld(Transform T, Vector3 pos, float delay)
+	{
+		yield return new WaitForSeconds(delay);
+		Transform Tclone = UnityEngine.Object.Instantiate<Transform>(T, pos, Quaternion.identity);
+		GUIGameController GUIGC = GUIGameController.getInstance();
+		if (!GUIGC.isSfxSoundEnabled())
+		{
+			AudioSource component = Tclone.GetComponent<AudioSource>();
+			if (component != null)
+			{
+				component.mute = true;
+			}
+		}
+		yield break;
+	}
+
+	// Token: 0x060010B0 RID: 4272 RVA: 0x0007DAB8 File Offset: 0x0007BEB8
+	public void SpawnFighter(woInfo iwo, ArrayList D)
+	{
+		ArrayList arrayList = (ArrayList)D[1];
+		string text = (string)arrayList[0];
+		int acid = (int)arrayList[1];
+		string inHand = (string)D[2];
+		ArrayList arrayList2 = (ArrayList)D[3];
+		string n = (string)arrayList2[0];
+		string text2 = (string)arrayList2[1];
+		float minDistance = (float)arrayList2[2];
+		float maxDistance = (float)arrayList2[3];
+		ArrayList k = (ArrayList)D[4];
+		woInfo woInfo = this.genWO("Fighters", iwo.PoolName);
+		if (woInfo == null)
+		{
+			return;
+		}
+		woInfo.setFromCOM(D);
+		woInfo.transform.position = woInfo.Pos;
+		woInfo.transform.rotation = woInfo.Rot;
+		Spawner.addWO(woInfo);
+		if (woInfo.Anim)
+		{
+			woInfo.Anim.runtimeAnimatorController = Spawner.getAnimCtrl((AnimCtrlID)acid);
+		}
+		bool flag = Me.UID == woInfo.UID;
+		woInfo.name = woInfo.WID.ToString();
+		if (flag)
+		{
+			woInfo.tag = "Player";
+			woInfo.Avatar.tag = "Player";
+			woInfo.Avatar.gameObject.layer = 0;
+		}
+		else
+		{
+			woInfo.tag = "Fighter";
+			woInfo.Avatar.tag = "Fighter";
+			woInfo.Avatar.gameObject.layer = 8;
+		}
+		if (!woInfo.isFromPool)
+		{
+			woInfo.UI = woInfo.GetComponent<UltrasInfo>();
+			woInfo.AV = woInfo.Avatar.GetComponent<global::Avatar>();
+			if (woInfo.AV)
+			{
+				woInfo.AV.Init(false);
+			}
+			woInfo.ACC = woInfo.Avatar.GetComponent<AvatarColorCtrl>();
+			woInfo.RMC = woInfo.Avatar.GetComponent<RgbMaskCtrl>();
+			woInfo.RC = woInfo.Avatar.GetComponent<RgbCtrl>();
+			woInfo.Glow = woInfo.Avatar.gameObject.AddComponent<Glow>();
+			woInfo.SA = woInfo.Avatar.gameObject.AddComponent<SimpleAnimation>();
+			woInfo.SC = woInfo.Avatar.gameObject.AddComponent<SoundCtrl>();
+			woInfo.UC = woInfo.gameObject.AddComponent<UltrasController>();
+			woInfo.NIT = woInfo.GetComponent<NetworkInterpolatedTransform>();
+			woInfo.WD = woInfo.GetComponent<WatchDog>();
+			woInfo.WID = woInfo.WID;
+			woInfo.removeCtrl = woInfo.gameObject.AddComponent<RemoveCtrl>();
+			woInfo.CCol = woInfo.Avatar.GetComponent<CapsuleCollider>();
+			woInfo.CCol_Direction = woInfo.CCol.direction;
+			woInfo.CCol_Center = woInfo.CCol.center;
+			woInfo.MIT = woInfo.gameObject.AddComponent<NJGMapItem>();
+			if (woInfo.CCol != null)
+			{
+				float y = woInfo.CCol.height + 0.2f;
+				Transform transform = woInfo.transform.Find("InfoBox").transform;
+				transform.localPosition = new Vector3(0f, y, 0f);
+				Transform transform2 = woInfo.transform.Find("Text_Plume").transform;
+				transform2.localPosition = new Vector3(0f, y, 0f);
+			}
+			woInfo.BTS = woInfo.GetComponentInChildren<BattleTextSource>();
+		}
+		woInfo.CCol.direction = woInfo.CCol_Direction;
+		woInfo.CCol.center = woInfo.CCol_Center;
+		woInfo.UI.FromPool();
+		woInfo.UI.Config(n, woInfo.SideID, k);
+		woInfo.UI.ShowIt(!flag);
+		woInfo.UI.UpdateZdrowie(woInfo.ZdrowieP);
+		if (flag || Me.isFriend(woInfo))
+		{
+			woInfo.UI.setHPColor(Color.green);
+		}
+		else
+		{
+			woInfo.UI.setHPColor(Color.red);
+		}
+		if (woInfo.AV != null)
+		{
+			woInfo.AV.CleanAllProps();
+			ArrayList arrayList3 = (ArrayList)arrayList[9];
+			ArrayList arrayList4 = (ArrayList)arrayList[10];
+			ArrayList arrayList5 = (ArrayList)arrayList[11];
+			ArrayList arrayList6 = (ArrayList)arrayList[12];
+			IEnumerator enumerator = arrayList3.GetEnumerator();
+			try
+			{
+				while (enumerator.MoveNext())
+				{
+					object obj = enumerator.Current;
+					string p = (string)obj;
+					woInfo.AV.AddProps("Root", p);
+				}
+			}
+			finally
+			{
+				IDisposable disposable;
+				if ((disposable = (enumerator as IDisposable)) != null)
+				{
+					disposable.Dispose();
+				}
+			}
+			IEnumerator enumerator2 = arrayList4.GetEnumerator();
+			try
+			{
+				while (enumerator2.MoveNext())
+				{
+					object obj2 = enumerator2.Current;
+					string p2 = (string)obj2;
+					woInfo.AV.AddProps("Head", p2);
+				}
+			}
+			finally
+			{
+				IDisposable disposable2;
+				if ((disposable2 = (enumerator2 as IDisposable)) != null)
+				{
+					disposable2.Dispose();
+				}
+			}
+			IEnumerator enumerator3 = arrayList5.GetEnumerator();
+			try
+			{
+				while (enumerator3.MoveNext())
+				{
+					object obj3 = enumerator3.Current;
+					string p3 = (string)obj3;
+					woInfo.AV.AddProps("Hand_R", p3);
+				}
+			}
+			finally
+			{
+				IDisposable disposable3;
+				if ((disposable3 = (enumerator3 as IDisposable)) != null)
+				{
+					disposable3.Dispose();
+				}
+			}
+			IEnumerator enumerator4 = arrayList6.GetEnumerator();
+			try
+			{
+				while (enumerator4.MoveNext())
+				{
+					object obj4 = enumerator4.Current;
+					string p4 = (string)obj4;
+					woInfo.AV.AddProps("Hand_L", p4);
+				}
+			}
+			finally
+			{
+				IDisposable disposable4;
+				if ((disposable4 = (enumerator4 as IDisposable)) != null)
+				{
+					disposable4.Dispose();
+				}
+			}
+			woInfo.AV.setInHand(inHand);
+		}
+		if (flag)
+		{
+			AudioListenerCtrl.Init(woInfo);
+		}
+		if (woInfo.ACC != null)
+		{
+			woInfo.ACC.SetColor((string)arrayList[2], (string)arrayList[3], (string)arrayList[4], (string)arrayList[5], (string)arrayList[6], (string)arrayList[7]);
+		}
+		if (woInfo.RMC != null)
+		{
+			woInfo.RMC.SetCiuch1((string)arrayList[4]);
+			woInfo.RMC.SetCiuch2((string)arrayList[5]);
+			woInfo.RMC.SetCiuch3((string)arrayList[6]);
+			woInfo.RMC.SetCiuch4((string)arrayList[7]);
+		}
+		if (woInfo.RC != null)
+		{
+			woInfo.RC.SetCiuchy((string)arrayList[4], (string)arrayList[5]);
+		}
+		if (woInfo.Glow != null)
+		{
+			woInfo.Glow.Init();
+			woInfo.Glow.OccluderOnOff(flag);
+		}
+		if (woInfo.SC)
+		{
+			woInfo.SC.StopAll();
+		}
+		if (text2 != string.Empty)
+		{
+			woInfo.SC.PlayUrl(text2, minDistance, maxDistance);
+		}
+		if (flag)
+		{
+			woInfo.UC.setInstance();
+		}
+		woInfo.NIT.enabled = true;
+		woInfo.WD.WID = woInfo.WID;
+		woInfo.WD.enabled = !flag;
+		woInfo.WD.Reset();
+		woInfo.CCol.enabled = true;
+		woInfo.MIT.enabled = false;
+		if (flag)
+		{
+			woInfo.MIT.enabled = true;
+			woInfo.MIT.type = 1;
+		}
+		if (!flag && Me.isSojusznik(woInfo))
+		{
+			woInfo.MIT.enabled = true;
+			woInfo.MIT.type = 2;
+		}
+		if (woInfo.AV != null)
+		{
+			woInfo.AV.initFootStep = false;
+		}
+		if (flag)
+		{
+			PlayerCamera.SetTarget(woInfo.Avatar);
+		}
+		string mapa = AssetsCtrl.Mapa;
+		if (flag && mapa.EndsWith("Halloween"))
+		{
+			Transform transform3 = UnityEngine.Object.Instantiate<Transform>(this.SpawnMePoint_Bats, woInfo.Pos, woInfo.Rot);
+		}
+		if (iwo.ZdrowieP <= 0)
+		{
+			woInfo.Avatar.gameObject.layer = 0;
+			woInfo.SA.playAnimation("dead");
+			woInfo.UI.ShowIt(false);
+		}
+		ArrayList arrayList7 = (ArrayList)arrayList[8];
+		if (woInfo.tFFX != null)
+		{
+			UnityEngine.Object.DestroyImmediate(woInfo.tFFX);
+		}
+		for (int i = 0; i < arrayList7.Count; i++)
+		{
+			string key = (string)arrayList7[i];
+			Transform transform4 = (Transform)this.FighterFXbyName[key];
+			woInfo.tFFX = UnityEngine.Object.Instantiate<Transform>(transform4);
+			Vector3 position = transform4.position;
+			Debug.Log(position);
+			woInfo.tFFX.parent = woInfo.transform;
+			woInfo.tFFX.localPosition = position;
+		}
+		woInfo.gameObject.SetActive(true);
+	}
+
+	// Token: 0x060010B1 RID: 4273 RVA: 0x0007E4A0 File Offset: 0x0007C8A0
+	public void SpawnDestroyObject(woInfo iwo, ArrayList D)
+	{
+		ArrayList arrayList = (ArrayList)D[1];
+		string soundType = (string)arrayList[1];
+		woInfo woInfo = this.genWO("DestroyObjects", iwo.PoolName);
+		if (woInfo == null)
+		{
+			return;
+		}
+		woInfo.setFromCOM(D);
+		woInfo.transform.position = woInfo.Pos;
+		woInfo.transform.rotation = woInfo.Rot;
+		Spawner.addWO(woInfo);
+		woInfo.name = woInfo.WID.ToString();
+		woInfo.tag = "DestroyObjects";
+		woInfo.Avatar.tag = "DestroyObjects";
+		woInfo.Avatar.gameObject.layer = 8;
+		if (woInfo.ZdrowieP <= 0)
+		{
+			woInfo.Avatar.gameObject.layer = 0;
+		}
+		if (!woInfo.isFromPool)
+		{
+			woInfo.UI = woInfo.GetComponent<UltrasInfo>();
+			woInfo.Glow = woInfo.Avatar.gameObject.AddComponent<Glow>();
+			woInfo.DOC = woInfo.Avatar.gameObject.AddComponent<DestroyObjectCtrl>();
+			if (woInfo.DOC)
+			{
+				woInfo.DOC.FirstInit();
+			}
+			woInfo.NIT = woInfo.GetComponent<NetworkInterpolatedTransform>();
+			woInfo.WD = woInfo.GetComponent<WatchDog>();
+			woInfo.BTS = woInfo.GetComponentInChildren<BattleTextSource>();
+			AudioSource[] componentsInChildren = woInfo.Avatar.GetComponentsInChildren<AudioSource>();
+			foreach (AudioSource audioSource in componentsInChildren)
+			{
+				audioSource.gameObject.AddComponent<SoundCtrl>();
+			}
+			Collider component = woInfo.Avatar.GetComponent<Collider>();
+			if (component != null)
+			{
+				float y = component.bounds.max.y + 0.2f;
+				Transform transform = woInfo.transform.Find("InfoBox").transform;
+				transform.localPosition = new Vector3(0f, y, 0f);
+				Transform transform2 = woInfo.transform.Find("Text_Plume").transform;
+				transform2.localPosition = new Vector3(0f, y, 0f);
+			}
+		}
+		woInfo.NIT.enabled = false;
+		woInfo.WD.enabled = true;
+		woInfo.WD.WID = woInfo.WID;
+		woInfo.WD.Reset();
+		if (woInfo.DOC)
+		{
+			woInfo.DOC.Init();
+		}
+		Regex regex = new Regex("bar_");
+		woInfo.UI.ShowIt(regex.IsMatch(woInfo.PoolName));
+		woInfo.UI.UpdateZdrowie(woInfo.ZdrowieP);
+		woInfo.DOC.SetZdrowie(woInfo.ZdrowieP, false);
+		woInfo.UI.SoundType = soundType;
+		if (woInfo.Glow)
+		{
+			woInfo.Glow.Init();
+		}
+		woInfo.gameObject.SetActive(true);
+	}
+
+	// Token: 0x060010B2 RID: 4274 RVA: 0x0007E798 File Offset: 0x0007CB98
+	public void SpawnDragObject(woInfo iwo, ArrayList D)
+	{
+		bool enabled = (bool)D[2];
+		bool usePath = (bool)D[3];
+		woInfo woInfo = this.genWO("DragObjects", iwo.PoolName);
+		if (woInfo == null)
+		{
+			return;
+		}
+		woInfo.setFromCOM(D);
+		woInfo.transform.position = woInfo.Pos;
+		woInfo.transform.rotation = woInfo.Rot;
+		Spawner.addWO(woInfo);
+		if (!woInfo.isFromPool)
+		{
+			woInfo.UI = woInfo.GetComponent<UltrasInfo>();
+			woInfo.Glow = woInfo.Avatar.gameObject.AddComponent<Glow>();
+			woInfo.NIT = woInfo.GetComponent<NetworkInterpolatedTransform>();
+			woInfo.WD = woInfo.GetComponent<WatchDog>();
+			woInfo.BTS = woInfo.GetComponentInChildren<BattleTextSource>();
+			woInfo.Avatar.gameObject.AddComponent<SoundCtrl>();
+		}
+		woInfo.name = woInfo.WID.ToString();
+		woInfo.tag = "DragObjects";
+		woInfo.Avatar.tag = "DragObjects";
+		woInfo.Avatar.gameObject.layer = 8;
+		woInfo.NIT.enabled = enabled;
+		woInfo.NIT.usePath = usePath;
+		woInfo.WD.enabled = true;
+		woInfo.WD.WID = woInfo.WID;
+		woInfo.WD.Reset();
+		if (woInfo.Glow)
+		{
+			woInfo.Glow.Init();
+		}
+		woInfo.gameObject.SetActive(true);
+	}
+
+	// Token: 0x060010B3 RID: 4275 RVA: 0x0007E91C File Offset: 0x0007CD1C
+	public void SpawnGameObject(woInfo iwo, ArrayList D)
+	{
+		bool enabled = (bool)D[2];
+		bool flag = (bool)D[3];
+		woInfo woInfo = null;
+		try
+		{
+			woInfo = this.genWO("GameObjects", iwo.PoolName);
+		}
+		catch (Exception ex)
+		{
+			Debug.LogError(string.Concat(new object[]
+			{
+				"SPAWN GameObject: ",
+				iwo.PoolName,
+				", isFromPool:",
+				iwo.isFromPool
+			}));
+		}
+		if (woInfo == null)
+		{
+			return;
+		}
+		woInfo.setFromCOM(D);
+		woInfo.transform.position = woInfo.Pos;
+		woInfo.transform.rotation = woInfo.Rot;
+		Spawner.addWO(woInfo);
+		if (woInfo.WID == 1313)
+		{
+			Debug.Log(">>> BALL: usePath: " + flag);
+		}
+		if (!woInfo.isFromPool)
+		{
+			woInfo.UI = woInfo.GetComponent<UltrasInfo>();
+			woInfo.Glow = woInfo.Avatar.gameObject.AddComponent<Glow>();
+			woInfo.NIT = woInfo.GetComponent<NetworkInterpolatedTransform>();
+			woInfo.WD = woInfo.GetComponent<WatchDog>();
+			woInfo.BTS = woInfo.GetComponentInChildren<BattleTextSource>();
+			woInfo.Avatar.gameObject.AddComponent<SoundCtrl>();
+		}
+		woInfo.name = woInfo.WID.ToString();
+		woInfo.tag = "GameObjects";
+		woInfo.Avatar.tag = "GameObjects";
+		woInfo.Avatar.gameObject.layer = 0;
+		woInfo.NIT.enabled = enabled;
+		woInfo.NIT.usePath = flag;
+		woInfo.WD.enabled = true;
+		woInfo.WD.WID = woInfo.WID;
+		woInfo.WD.Reset();
+		if (woInfo.Glow)
+		{
+			woInfo.Glow.Init();
+		}
+		woInfo.gameObject.SetActive(true);
+	}
+
+	// Token: 0x060010B4 RID: 4276 RVA: 0x0007EB18 File Offset: 0x0007CF18
+	public void SpawnSpray(woInfo iwo, ArrayList D)
+	{
+		ArrayList arrayList = (ArrayList)D[1];
+		string url = (string)arrayList[1];
+		woInfo woInfo = this.genWO("GameObjects", iwo.PoolName);
+		if (woInfo == null)
+		{
+			return;
+		}
+		woInfo.setFromCOM(D);
+		woInfo.transform.position = woInfo.Pos;
+		woInfo.transform.rotation = woInfo.Rot;
+		Spawner.addWO(woInfo);
+		if (!woInfo.isFromPool)
+		{
+			woInfo.UI = woInfo.GetComponent<UltrasInfo>();
+			woInfo.Glow = woInfo.Avatar.gameObject.AddComponent<Glow>();
+			woInfo.NIT = woInfo.GetComponent<NetworkInterpolatedTransform>();
+			woInfo.WD = woInfo.GetComponent<WatchDog>();
+			woInfo.Spray = woInfo.Avatar.gameObject.AddComponent<Spray>();
+			Renderer renderer = woInfo.Avatar.transform.GetComponent<Renderer>();
+			if (renderer == null)
+			{
+				renderer = woInfo.Avatar.GetComponentInChildren<Renderer>();
+			}
+			if (renderer != null)
+			{
+				renderer.sharedMaterial = new Material(renderer.sharedMaterial);
+			}
+		}
+		woInfo.name = woInfo.WID.ToString();
+		woInfo.tag = "Spray";
+		woInfo.Avatar.tag = "Spray";
+		woInfo.Avatar.gameObject.layer = 8;
+		woInfo.NIT.enabled = false;
+		woInfo.WD.enabled = true;
+		woInfo.WD.WID = woInfo.WID;
+		woInfo.WD.Reset();
+		woInfo.Spray.SetUrl(url);
+		if (woInfo.Glow)
+		{
+			woInfo.Glow.Init();
+		}
+		woInfo.gameObject.SetActive(true);
+	}
+
+	// Token: 0x060010B5 RID: 4277 RVA: 0x0007ECD8 File Offset: 0x0007D0D8
+	public void SpawnBarSpray(woInfo iwo, ArrayList D)
+	{
+		ArrayList arrayList = (ArrayList)D[1];
+		string url = (string)arrayList[1];
+		woInfo woInfo = this.genWO("GameObjects", iwo.PoolName);
+		if (woInfo == null)
+		{
+			return;
+		}
+		woInfo.setFromCOM(D);
+		woInfo.transform.position = woInfo.Pos;
+		woInfo.transform.rotation = woInfo.Rot;
+		Spawner.addWO(woInfo);
+		if (!woInfo.isFromPool)
+		{
+			woInfo.UI = woInfo.GetComponent<UltrasInfo>();
+			woInfo.NIT = woInfo.GetComponent<NetworkInterpolatedTransform>();
+			woInfo.WD = woInfo.GetComponent<WatchDog>();
+			woInfo.Spray = woInfo.Avatar.gameObject.AddComponent<Spray>();
+			Renderer renderer = woInfo.Avatar.transform.GetComponent<Renderer>();
+			if (renderer == null)
+			{
+				renderer = woInfo.Avatar.GetComponentInChildren<Renderer>();
+			}
+			if (renderer != null)
+			{
+				renderer.sharedMaterial = new Material(renderer.sharedMaterial);
+			}
+		}
+		woInfo.name = woInfo.WID.ToString();
+		woInfo.tag = "GameObjects";
+		woInfo.Avatar.tag = "GameObjects";
+		woInfo.Avatar.gameObject.layer = 0;
+		woInfo.NIT.enabled = false;
+		woInfo.WD.enabled = false;
+		woInfo.WD.WID = woInfo.WID;
+		woInfo.WD.Reset();
+		woInfo.Spray.SetUrl(url);
+		woInfo.gameObject.SetActive(true);
+	}
+
+	// Token: 0x060010B6 RID: 4278 RVA: 0x0007EE68 File Offset: 0x0007D268
+	public void SpawnTuret(woInfo iwo, ArrayList D)
+	{
+		Transform transform = null;
+		if (iwo.ParentWID > 0)
+		{
+			if (!Spawner.existWO(iwo.ParentWID))
+			{
+				return;
+			}
+			woInfo wo = Spawner.getWO(iwo.ParentWID);
+			transform = wo.transform;
+		}
+		woInfo woInfo = null;
+		try
+		{
+			woInfo = this.genWO("GameObjects", iwo.PoolName);
+		}
+		catch (Exception ex)
+		{
+			Debug.LogError(string.Concat(new object[]
+			{
+				"SPAWN SpawnTuret: ",
+				iwo.PoolName,
+				", isFromPool:",
+				iwo.isFromPool
+			}));
+		}
+		if (woInfo == null)
+		{
+			return;
+		}
+		woInfo.setFromCOM(D);
+		woInfo.transform.position = woInfo.Pos;
+		woInfo.transform.rotation = woInfo.Rot;
+		Spawner.addWO(woInfo);
+		if (!woInfo.isFromPool)
+		{
+			woInfo.UI = woInfo.GetComponent<UltrasInfo>();
+			woInfo.NIT = woInfo.GetComponent<NetworkInterpolatedTransform>();
+			woInfo.WD = woInfo.GetComponent<WatchDog>();
+			woInfo.BTS = woInfo.GetComponentInChildren<BattleTextSource>();
+			AudioSource[] componentsInChildren = woInfo.Avatar.GetComponentsInChildren<AudioSource>();
+			foreach (AudioSource audioSource in componentsInChildren)
+			{
+				audioSource.gameObject.AddComponent<SoundCtrl>();
+			}
+		}
+		woInfo.name = woInfo.WID.ToString();
+		woInfo.tag = "GameObjects";
+		woInfo.Avatar.tag = "GameObjects";
+		woInfo.Avatar.gameObject.layer = 0;
+		woInfo.NIT.enabled = true;
+		woInfo.NIT.UpdatePosition = false;
+		woInfo.WD.enabled = true;
+		woInfo.WD.WID = woInfo.WID;
+		woInfo.WD.Reset();
+		if (transform != null)
+		{
+			woInfo.transform.parent = transform;
+			Component[] componentsInChildren2 = transform.GetComponentsInChildren(typeof(Transform));
+			foreach (Transform transform2 in componentsInChildren2)
+			{
+				if (transform2.name == "Bone_" + woInfo.PoolName)
+				{
+					woInfo.transform.parent = transform2;
+					woInfo.transform.localPosition = Vector3.zero;
+					break;
+				}
+			}
+		}
+		woInfo.gameObject.SetActive(true);
+	}
+
+	// Token: 0x060010B7 RID: 4279 RVA: 0x0007F0E8 File Offset: 0x0007D4E8
+	public void setInHand(int WIDF, int WIDD, string type, float delay)
+	{
+		base.StartCoroutine(this.setInHandDelay(WIDF, WIDD, type, delay));
+	}
+
+	// Token: 0x060010B8 RID: 4280 RVA: 0x0007F0FC File Offset: 0x0007D4FC
+	public IEnumerator setInHandDelay(int WIDF, int WIDD, string type, float delay)
+	{
+		yield return new WaitForSeconds(delay);
+		if (!Spawner.existWO(WIDF))
+		{
+			yield break;
+		}
+		woInfo wo = Spawner.getWO(WIDF);
+		if (!wo.AV)
+		{
+			yield break;
+		}
+		bool add = wo.AV.setInHand(type);
+		if (add)
+		{
+			wo.Anim.SetFloat("Idle", 1f);
+		}
+		this.TimeToDie(WIDD);
+		yield break;
+	}
+
+	// Token: 0x060010B9 RID: 4281 RVA: 0x0007F134 File Offset: 0x0007D534
+	public void unsetInHand(int WIDF, string type, float delay)
+	{
+		base.StartCoroutine(this.unsetInHandDelay(WIDF, type, delay));
+	}
+
+	// Token: 0x060010BA RID: 4282 RVA: 0x0007F148 File Offset: 0x0007D548
+	public IEnumerator unsetInHandDelay(int WIDF, string type, float delay)
+	{
+		yield return new WaitForSeconds(delay);
+		if (!Spawner.existWO(WIDF))
+		{
+			yield break;
+		}
+		woInfo wo = Spawner.getWO(WIDF);
+		if (!wo)
+		{
+			yield break;
+		}
+		if (wo.AV)
+		{
+			wo.AV.unsetInHand();
+		}
+		if (wo.Anim)
+		{
+			wo.Anim.SetFloat("Idle", 0f);
+		}
+		yield break;
+	}
+
+	// Token: 0x060010BB RID: 4283 RVA: 0x0007F16A File Offset: 0x0007D56A
+	public void unsetInHand(short WIDF)
+	{
+		if (!Spawner.existWO((int)WIDF))
+		{
+			return;
+		}
+		this.cleanInHand(Spawner.getWO((int)WIDF));
+	}
+
+	// Token: 0x060010BC RID: 4284 RVA: 0x0007F184 File Offset: 0x0007D584
+	public void cleanInHand(woInfo wo)
+	{
+		if (wo.AV == null)
+		{
+			return;
+		}
+	}
+
+	// Token: 0x060010BD RID: 4285 RVA: 0x0007F198 File Offset: 0x0007D598
+	public Transform getInHand(int WIDF, string type)
+	{
+		if (!Spawner.existWO(WIDF))
+		{
+			return null;
+		}
+		Transform transform = Spawner.getWO(WIDF).transform;
+		Transform transform2 = null;
+		global::Avatar component = transform.Find("Avatar").GetComponent<global::Avatar>();
+		if (component != null && component.Hand_R != null)
+		{
+			transform2 = component.Hand_R;
+		}
+		if (transform2 != null)
+		{
+			Transform transform3 = transform2.Find(type);
+			if (transform3 != null)
+			{
+				return transform3;
+			}
+		}
+		return null;
+	}
+
+	// Token: 0x060010BE RID: 4286 RVA: 0x0007F218 File Offset: 0x0007D618
+	public void SpawnSkrzynkaObject(woInfo iwo, ArrayList D)
+	{
+		woInfo woInfo = null;
+		try
+		{
+			woInfo = this.genWO("SkrzynkaObjects", iwo.PoolName);
+		}
+		catch (Exception ex)
+		{
+			Debug.LogError(string.Concat(new object[]
+			{
+				"SPAWN SkrzynkaObjects: ",
+				iwo.PoolName,
+				", isFromPool:",
+				iwo.isFromPool
+			}));
+		}
+		if (woInfo == null)
+		{
+			return;
+		}
+		woInfo.setFromCOM(D);
+		woInfo.transform.position = woInfo.Pos;
+		woInfo.transform.rotation = woInfo.Rot;
+		Spawner.addWO(woInfo);
+		if (!woInfo.isFromPool)
+		{
+			woInfo.UI = woInfo.GetComponent<UltrasInfo>();
+			woInfo.Glow = woInfo.Avatar.gameObject.AddComponent<Glow>();
+			woInfo.NIT = woInfo.GetComponent<NetworkInterpolatedTransform>();
+			woInfo.WD = woInfo.GetComponent<WatchDog>();
+			woInfo.CrateCtrl = woInfo.gameObject.AddComponent<CrateController>();
+		}
+		woInfo.name = woInfo.WID.ToString();
+		woInfo.tag = "SkrzynkaObjects";
+		woInfo.Avatar.tag = "SkrzynkaObjects";
+		woInfo.Avatar.gameObject.layer = 8;
+		woInfo.UI.ShowIt(false);
+		woInfo.NIT.enabled = false;
+		woInfo.WD.enabled = false;
+		woInfo.WD.WID = woInfo.WID;
+		woInfo.WD.Reset();
+		if (woInfo.Glow)
+		{
+			woInfo.Glow.Init();
+		}
+		woInfo.gameObject.SetActive(true);
+	}
+
+	// Token: 0x060010BF RID: 4287 RVA: 0x0007F3C8 File Offset: 0x0007D7C8
+	public void SpawnPhysicsObjects(woInfo iwo, ArrayList D)
+	{
+		ArrayList arrayList = (ArrayList)D[1];
+		string assetName = (string)arrayList[0];
+		Transform transform = UnityEngine.Object.Instantiate<Transform>(this.FighterPrefab, iwo.Pos, Quaternion.identity);
+		woInfo component = transform.GetComponent<woInfo>();
+		component.setFromCOM(D);
+		Spawner.addWO(component);
+		GameObject gameObject = AssetsCtrl.Spawn(assetName);
+		Transform transform2 = gameObject.transform;
+		transform2.position = iwo.Pos;
+		transform2.rotation = Quaternion.Euler(transform2.rotation.eulerAngles.x, 0f, transform2.rotation.eulerAngles.z);
+		transform2.name = "Avatar";
+		transform2.gameObject.SetActive(true);
+		transform2.parent = transform;
+		transform.rotation = iwo.Rot;
+		component.Glow = transform2.gameObject.AddComponent<Glow>();
+		if (component.Glow)
+		{
+			component.Glow.Init();
+		}
+		transform.name = iwo.WID.ToString();
+		transform2.gameObject.layer = 8;
+		transform.tag = "PhysicsObjects";
+		transform2.tag = "PhysicsObjects";
+		transform.GetComponent<UltrasInfo>().ShowIt(false);
+		NetworkInterpolatedTransform component2 = transform.GetComponent<NetworkInterpolatedTransform>();
+		component2.enabled = true;
+		WatchDog component3 = transform.GetComponent<WatchDog>();
+		component3.enabled = true;
+		component.BTS = transform.GetComponentInChildren<BattleTextSource>();
+		component.WD = component3;
+		component.NIT = component2;
+	}
+
+	// Token: 0x060010C0 RID: 4288 RVA: 0x0007F55C File Offset: 0x0007D95C
+	public void SpawnLootObject(ArrayList D, int wid, string klasa, Vector3 position, Quaternion rotation)
+	{
+		Transform transform = UnityEngine.Object.Instantiate<Transform>(this.FighterPrefab, position, Quaternion.identity);
+		woInfo component = transform.GetComponent<woInfo>();
+		component.setFromCOM(D);
+		Spawner.addWO(component);
+		GameObject gameObject = AssetsCtrl.Spawn(klasa);
+		Transform transform2 = gameObject.transform;
+		transform2.position = position;
+		transform2.rotation = Quaternion.Euler(transform2.rotation.eulerAngles.x, 0f, transform2.rotation.eulerAngles.z);
+		transform2.name = "Avatar";
+		transform2.gameObject.SetActive(true);
+		transform2.parent = transform;
+		transform.rotation = rotation;
+		component.Glow = transform2.gameObject.AddComponent<Glow>();
+		if (component.Glow)
+		{
+			component.Glow.Init();
+		}
+		transform.name = wid.ToString();
+		transform2.gameObject.layer = 8;
+		transform.tag = "Loot";
+		transform2.tag = "Loot";
+		transform.GetComponent<UltrasInfo>().ShowIt(false);
+		NetworkInterpolatedTransform component2 = transform.GetComponent<NetworkInterpolatedTransform>();
+		component2.enabled = false;
+		WatchDog component3 = transform.GetComponent<WatchDog>();
+		component3.enabled = false;
+		component.BTS = transform.GetComponentInChildren<BattleTextSource>();
+		component.WD = component3;
+		component.NIT = component2;
+		component.LC = transform2.GetComponent<LootCtrl>();
+	}
+
+	// Token: 0x060010C1 RID: 4289 RVA: 0x0007F6C8 File Offset: 0x0007DAC8
+	public IEnumerator SpawnThrowObject(ArrayList D, int wid, int widUser, int widTarget, Vector3 pos, string klasa, float speed, Vector3 toPos, float stayStage)
+	{
+		yield return new WaitForSeconds(0.3f);
+		Transform th = this.getInHand(widUser, klasa);
+		Quaternion rot = Quaternion.identity;
+		if (th != null)
+		{
+			pos = th.position;
+			rot = th.rotation;
+		}
+		GameObject go = AssetsCtrl.Spawn(klasa);
+		Transform pclone = go.transform;
+		pclone.position = pos;
+		pclone.rotation = rot;
+		woInfo woi = pclone.GetComponent<woInfo>();
+		if (woi == null)
+		{
+			woi = pclone.gameObject.AddComponent<woInfo>();
+		}
+		woi.WID = wid;
+		Spawner.addWO(woi);
+		this.unsetInHand(widUser, klasa, 0f);
+		pclone.name = wid.ToString();
+		Debug.Log(">>>>> THROW: " + wid);
+		ThrowObj TO = pclone.GetComponent<ThrowObj>();
+		go.SetActive(true);
+		TO.userWID = widUser.ToString();
+		TO.TargetWID = widTarget;
+		TO.klasa = klasa;
+		TO.throwMe(speed, toPos, stayStage);
+		GUIGameController GUIGC = GUIGameController.getInstance();
+		if (!GUIGC.isSfxSoundEnabled())
+		{
+			AudioSource component = pclone.GetComponent<AudioSource>();
+			if (component != null)
+			{
+				component.mute = true;
+			}
+		}
+		yield break;
+	}
+
+	// Token: 0x060010C2 RID: 4290 RVA: 0x0007F724 File Offset: 0x0007DB24
+	public void SpawnWorldEnter(ArrayList D, int wid, Vector3 Pos, string WorldID)
+	{
+		Transform transform = UnityEngine.Object.Instantiate<Transform>(this.WorldEnterPrefab, Pos, Quaternion.identity);
+		woInfo woInfo = transform.GetComponent<woInfo>();
+		if (woInfo == null)
+		{
+			woInfo = transform.gameObject.AddComponent<woInfo>();
+		}
+		woInfo.setFromCOM(D);
+		Spawner.addWO(woInfo);
+		transform.name = wid.ToString();
+		transform.tag = "WorldEnter";
+		woInfo.WD = transform.GetComponent<WatchDog>();
+	}
+
+	// Token: 0x060010C3 RID: 4291 RVA: 0x0007F799 File Offset: 0x0007DB99
+	public void SpawnFlag(int wid, Vector3 Pos, string IDK)
+	{
+	}
+
+	// Token: 0x060010C4 RID: 4292 RVA: 0x0007F79C File Offset: 0x0007DB9C
+	public void TimeToDie(int wid)
+	{
+		if (Me.WID == wid)
+		{
+			Me.WID = 0;
+		}
+		if (!Spawner.existWO(wid))
+		{
+			return;
+		}
+		woInfo wo = Spawner.getWO(wid);
+		this.removeWO(wid);
+		if (wo == null)
+		{
+			Debug.LogError("TimeToDie woi==null, WID: " + wid);
+			return;
+		}
+		wo.gameObject.SetActive(false);
+		wo.toPool();
+		if (wo.UI)
+		{
+			wo.UI.ToPool();
+		}
+		if (wo.DOC)
+		{
+			wo.DOC.ToPoll();
+		}
+		wo.WID = 0;
+		wo.ParentWID = 0;
+		if (wo.WD != null)
+		{
+			wo.WD.enabled = false;
+		}
+		if (!wo.isPooled)
+		{
+			UnityEngine.Object.DestroyImmediate(wo.gameObject);
+			return;
+		}
+		this.TouchPool(wo.PoolGroup, wo.PoolName);
+		this.POOL[wo.PoolGroup][wo.PoolName].Add(wo);
+		comMove.QueueToServ[wid] = null;
+	}
+
+	// Token: 0x060010C5 RID: 4293 RVA: 0x0007F8C8 File Offset: 0x0007DCC8
+	private void OnLevelWasLoaded(int level)
+	{
+		Debug.Log("SPAWNER OnLevelWasLoaded - Czyszczenie smieci");
+		this.POOL = new Dictionary<string, Dictionary<string, List<woInfo>>>();
+		this.CLEAN_PREFABS = new Dictionary<string, Dictionary<string, List<Transform>>>();
+		if (this.RemoveLayers != null)
+		{
+			GameObject[] array = this.FindGameObjectsWithLayer(this.RemoveLayers);
+			if (array != null && array.Length > 0)
+			{
+				foreach (GameObject gameObject in array)
+				{
+					if (gameObject != null)
+					{
+						UnityEngine.Object.Destroy(gameObject);
+					}
+				}
+			}
+		}
+		List<string> list = new List<string>
+		{
+			"CordPoints",
+			"FlagObjects"
+		};
+		foreach (string tag in list)
+		{
+			GameObject[] array3 = GameObject.FindGameObjectsWithTag(tag);
+			foreach (GameObject obj in array3)
+			{
+				UnityEngine.Object.Destroy(obj);
+			}
+		}
+		List<string> list2 = new List<string>
+		{
+			"tiki_bar",
+			"FoV_bar",
+			"OOSF_bar",
+			"TNT_bar",
+			"OSFP7_bar"
+		};
+		List<string> list3 = new List<string>
+		{
+			"GameObjects",
+			"DestroyObjects",
+			"DragObjects",
+			"SkrzynkaObjects"
+		};
+		foreach (string text in list3)
+		{
+			GameObject[] array3 = GameObject.FindGameObjectsWithTag(text);
+			foreach (GameObject gameObject2 in array3)
+			{
+				string name = gameObject2.transform.name;
+				string text2 = text;
+				if (list2.Contains(name))
+				{
+					text2 = "GameObjects";
+				}
+				this.TouchCleanPrefabs(text2, name);
+				this.CLEAN_PREFABS[text2][name].Add(gameObject2.transform);
+				gameObject2.SetActive(false);
+			}
+		}
+		AudioListener[] array6 = UnityEngine.Object.FindObjectsOfType<AudioListener>();
+		foreach (AudioListener audioListener in array6)
+		{
+		}
+		if (level == -1)
+		{
+		}
+	}
+
+	// Token: 0x060010C6 RID: 4294 RVA: 0x0007FB8C File Offset: 0x0007DF8C
+	private GameObject[] FindGameObjectsWithLayer(LayerMask layermask)
+	{
+		GameObject[] array = UnityEngine.Object.FindObjectsOfType<GameObject>();
+		List<GameObject> list = new List<GameObject>();
+		for (int i = 0; i < array.Length; i++)
+		{
+			if (Spawner.IsInLayerMask(array[i].layer, layermask))
+			{
+				list.Add(array[i]);
+			}
+		}
+		if (list.Count == 0)
+		{
+			return null;
+		}
+		return list.ToArray();
+	}
+
+	// Token: 0x060010C7 RID: 4295 RVA: 0x0007FBE8 File Offset: 0x0007DFE8
+	public static bool IsInLayerMask(int layer, LayerMask layermask)
+	{
+		return layermask == (layermask | 1 << layer);
+	}
+
+	// Token: 0x060010C8 RID: 4296 RVA: 0x0007FBFF File Offset: 0x0007DFFF
+	public void clean()
+	{
+		Me.WID = 0;
+		this.WObyWID = new Dictionary<int, woInfo>();
+		this.CLEAN_PREFABS = new Dictionary<string, Dictionary<string, List<Transform>>>();
+		this.POOL = new Dictionary<string, Dictionary<string, List<woInfo>>>();
+		Spray.Clean();
+	}
+
+	// Token: 0x060010C9 RID: 4297 RVA: 0x0007FC30 File Offset: 0x0007E030
+	public IEnumerator BloodCreate(Vector3 pos, Quaternion rot, float delay)
+	{
+		yield return new WaitForSeconds(delay);
+		UnityEngine.Object.Instantiate<Transform>(this.blood, new Vector3(pos.x, 1.8f, pos.z), rot);
+		yield break;
+	}
+
+	// Token: 0x060010CA RID: 4298 RVA: 0x0007FC60 File Offset: 0x0007E060
+	public static RuntimeAnimatorController getAnimCtrl(int aid)
+	{
+		return Spawner.getAnimCtrl((AnimCtrlID)aid);
+	}
+
+	// Token: 0x060010CB RID: 4299 RVA: 0x0007FC68 File Offset: 0x0007E068
+	public static RuntimeAnimatorController getAnimCtrl(AnimCtrlID acid)
+	{
+		if (!Spawner.AnimCtrls.ContainsKey(acid))
+		{
+			RuntimeAnimatorController runtimeAnimatorController = AssetsCtrl.get<RuntimeAnimatorController>("animations", acid.ToString());
+			if (runtimeAnimatorController == null)
+			{
+				Debug.LogError(">>>>> RAC NULL: " + acid);
+			}
+			Spawner.AnimCtrls.Add(acid, runtimeAnimatorController);
+		}
+		return Spawner.AnimCtrls[acid];
+	}
+
+	// Token: 0x04000F37 RID: 3895
+	[HideInInspector]
+	protected Dictionary<int, woInfo> WObyWID;
+
+	// Token: 0x04000F38 RID: 3896
+	private Dictionary<string, Dictionary<string, List<Transform>>> CLEAN_PREFABS = new Dictionary<string, Dictionary<string, List<Transform>>>();
+
+	// Token: 0x04000F39 RID: 3897
+	private Dictionary<string, Dictionary<string, List<woInfo>>> POOL = new Dictionary<string, Dictionary<string, List<woInfo>>>();
+
+	// Token: 0x04000F3A RID: 3898
+	public LayerMask RemoveLayers;
+
+	// Token: 0x04000F3B RID: 3899
+	public Transform FighterPrefab;
+
+	// Token: 0x04000F3C RID: 3900
+	public GameObject ArrowClick;
+
+	// Token: 0x04000F3D RID: 3901
+	public Transform WorldEnterPrefab;
+
+	// Token: 0x04000F3E RID: 3902
+	public Transform[] FighterFX;
+
+	// Token: 0x04000F3F RID: 3903
+	private Hashtable FighterFXbyName;
+
+	// Token: 0x04000F40 RID: 3904
+	private static Dictionary<AnimCtrlID, RuntimeAnimatorController> AnimCtrls = new Dictionary<AnimCtrlID, RuntimeAnimatorController>();
+
+	// Token: 0x04000F41 RID: 3905
+	public Transform blood;
+
+	// Token: 0x04000F42 RID: 3906
+	public Transform FXhit;
+
+	// Token: 0x04000F43 RID: 3907
+	public Transform FXhitMoreBlood;
+
+	// Token: 0x04000F44 RID: 3908
+	public Transform FXhitObject;
+
+	// Token: 0x04000F45 RID: 3909
+	public Transform[] HitSounds;
+
+	// Token: 0x04000F46 RID: 3910
+	public Transform[] Sounds;
+
+	// Token: 0x04000F47 RID: 3911
+	public AudioClip[] FootSteps;
+
+	// Token: 0x04000F48 RID: 3912
+	public Hashtable SoundsByName;
+
+	// Token: 0x04000F49 RID: 3913
+	public Transform[] throwObjects;
+
+	// Token: 0x04000F4A RID: 3914
+	public Transform[] blows;
+
+	// Token: 0x04000F4B RID: 3915
+	public Transform SpawnMePoint_Bats;
+
+	// Token: 0x04000F4C RID: 3916
+	private bool isLevelActive;
+
+	// Token: 0x04000F4D RID: 3917
+	private static Spawner instance;
+}

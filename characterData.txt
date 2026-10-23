@@ -1,0 +1,16 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+// Token: 0x02000281 RID: 641
+public class CharacterData : ScriptableObject
+{
+	// Token: 0x04000FB0 RID: 4016
+	public string Name;
+
+	// Token: 0x04000FB1 RID: 4017
+	public int Health = 100;
+
+	// Token: 0x04000FB2 RID: 4018
+	public List<AnimationClip> animationClips;
+}

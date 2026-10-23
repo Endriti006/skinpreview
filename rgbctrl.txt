@@ -1,0 +1,50 @@
+using System;
+using UnityEngine;
+
+// Token: 0x02000288 RID: 648
+public class RgbCtrl : MonoBehaviour
+{
+	// Token: 0x06001160 RID: 4448 RVA: 0x00083CED File Offset: 0x000820ED
+	private void Start()
+	{
+	}
+
+	// Token: 0x06001161 RID: 4449 RVA: 0x00083CEF File Offset: 0x000820EF
+	private void Update()
+	{
+	}
+
+	// Token: 0x06001162 RID: 4450 RVA: 0x00083CF4 File Offset: 0x000820F4
+	public void SetCiuchy(string hex1, string hex2)
+	{
+		this.RMCs = base.GetComponentsInChildren<RgbMaskCtrl>();
+		foreach (RgbMaskCtrl rgbMaskCtrl in this.RMCs)
+		{
+			rgbMaskCtrl.SetCiuch1(hex1);
+			rgbMaskCtrl.SetCiuch2(hex2);
+		}
+	}
+
+	// Token: 0x06001163 RID: 4451 RVA: 0x00083D3C File Offset: 0x0008213C
+	public void SetCiuch1(string hex)
+	{
+		this.RMCs = base.GetComponentsInChildren<RgbMaskCtrl>();
+		foreach (RgbMaskCtrl rgbMaskCtrl in this.RMCs)
+		{
+			rgbMaskCtrl.SetCiuch1(hex);
+		}
+	}
+
+	// Token: 0x06001164 RID: 4452 RVA: 0x00083D7C File Offset: 0x0008217C
+	public void SetCiuch2(string hex)
+	{
+		this.RMCs = base.GetComponentsInChildren<RgbMaskCtrl>();
+		foreach (RgbMaskCtrl rgbMaskCtrl in this.RMCs)
+		{
+			rgbMaskCtrl.SetCiuch2(hex);
+		}
+	}
+
+	// Token: 0x04000FED RID: 4077
+	private RgbMaskCtrl[] RMCs;
+}

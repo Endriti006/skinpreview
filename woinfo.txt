@@ -1,0 +1,219 @@
+using System;
+using System.Collections;
+using UnityEngine;
+
+// Token: 0x0200027A RID: 634
+public class woInfo : MonoBehaviour
+{
+	// Token: 0x06001113 RID: 4371 RVA: 0x000824D5 File Offset: 0x000808D5
+	private void OnDisable()
+	{
+		this.DisabledCounter++;
+	}
+
+	// Token: 0x06001114 RID: 4372 RVA: 0x000824E8 File Offset: 0x000808E8
+	public void setFromCOM(ArrayList d)
+	{
+		this.D = d;
+		ArrayList arrayList = (ArrayList)this.D[0];
+		this.Type = (int)arrayList[0];
+		this.WID = (int)arrayList[1];
+		this.UID = (int)arrayList[2];
+		this.SideID = (int)arrayList[3];
+		this.SojID = (int)arrayList[4];
+		this.KlubID = (int)arrayList[5];
+		this.KlubTeamID = (int)arrayList[6];
+		this.KrajID = (int)arrayList[7];
+		this.TeamID = (int)arrayList[8];
+		this.GoldTeamID = (int)arrayList[9];
+		this.ParentWID = (int)arrayList[10];
+		ArrayList arrayList2 = (ArrayList)arrayList[11];
+		this.ZdrowieP = (int)arrayList[12];
+		this.Pos = (Vector3)arrayList2[0];
+		this.Rot = Quaternion.Euler((Vector3)arrayList2[1]);
+		ArrayList arrayList3 = (ArrayList)this.D[1];
+		this.Klasa = (string)arrayList3[0];
+		this.PoolName = this.Klasa;
+	}
+
+	// Token: 0x06001115 RID: 4373 RVA: 0x00082650 File Offset: 0x00080A50
+	public static woInfo getFromCOM(ArrayList d)
+	{
+		woInfo woInfo = new woInfo();
+		woInfo.setFromCOM(d);
+		return woInfo;
+	}
+
+	// Token: 0x06001116 RID: 4374 RVA: 0x0008266B File Offset: 0x00080A6B
+	private void Start()
+	{
+	}
+
+	// Token: 0x06001117 RID: 4375 RVA: 0x0008266D File Offset: 0x00080A6D
+	private void Update()
+	{
+	}
+
+	// Token: 0x06001118 RID: 4376 RVA: 0x0008266F File Offset: 0x00080A6F
+	public void toPool()
+	{
+	}
+
+	// Token: 0x06001119 RID: 4377 RVA: 0x00082674 File Offset: 0x00080A74
+	public void LookAt(woInfo woi)
+	{
+		base.transform.LookAt(woi.transform);
+		base.transform.rotation = Quaternion.Euler(new Vector3(0f, base.transform.rotation.eulerAngles.y, 0f));
+	}
+
+	// Token: 0x0600111A RID: 4378 RVA: 0x000826CC File Offset: 0x00080ACC
+	public void setLay(int l)
+	{
+		if (this.Avatar)
+		{
+			this.Avatar.gameObject.layer = l;
+		}
+		base.gameObject.layer = l;
+	}
+
+	// Token: 0x04000F74 RID: 3956
+	public int Type;
+
+	// Token: 0x04000F75 RID: 3957
+	public int WID;
+
+	// Token: 0x04000F76 RID: 3958
+	public int UID;
+
+	// Token: 0x04000F77 RID: 3959
+	public int SideID;
+
+	// Token: 0x04000F78 RID: 3960
+	public int SojID;
+
+	// Token: 0x04000F79 RID: 3961
+	public int KlubID;
+
+	// Token: 0x04000F7A RID: 3962
+	public int KlubTeamID;
+
+	// Token: 0x04000F7B RID: 3963
+	public int KrajID;
+
+	// Token: 0x04000F7C RID: 3964
+	public int TeamID;
+
+	// Token: 0x04000F7D RID: 3965
+	public int GoldTeamID;
+
+	// Token: 0x04000F7E RID: 3966
+	public int ParentWID;
+
+	// Token: 0x04000F7F RID: 3967
+	public string Klasa = string.Empty;
+
+	// Token: 0x04000F80 RID: 3968
+	public Vector3 Pos;
+
+	// Token: 0x04000F81 RID: 3969
+	public Quaternion Rot;
+
+	// Token: 0x04000F82 RID: 3970
+	public int ZdrowieP;
+
+	// Token: 0x04000F83 RID: 3971
+	public Animator Anim;
+
+	// Token: 0x04000F84 RID: 3972
+	public Transform Avatar;
+
+	// Token: 0x04000F85 RID: 3973
+	public global::Avatar AV;
+
+	// Token: 0x04000F86 RID: 3974
+	public SimpleAnimation SA;
+
+	// Token: 0x04000F87 RID: 3975
+	public BattleTextSource BTS;
+
+	// Token: 0x04000F88 RID: 3976
+	public UltrasInfo UI;
+
+	// Token: 0x04000F89 RID: 3977
+	public CapsuleCollider CCol;
+
+	// Token: 0x04000F8A RID: 3978
+	public int CCol_Direction = 1;
+
+	// Token: 0x04000F8B RID: 3979
+	public Vector3 CCol_Center = Vector3.zero;
+
+	// Token: 0x04000F8C RID: 3980
+	public DestroyObjectCtrl DOC;
+
+	// Token: 0x04000F8D RID: 3981
+	public WatchDog WD;
+
+	// Token: 0x04000F8E RID: 3982
+	public RemoveCtrl removeCtrl;
+
+	// Token: 0x04000F8F RID: 3983
+	public NetworkInterpolatedTransform NIT;
+
+	// Token: 0x04000F90 RID: 3984
+	public LootCtrl LC;
+
+	// Token: 0x04000F91 RID: 3985
+	public ArrayList D;
+
+	// Token: 0x04000F92 RID: 3986
+	public AvatarColorCtrl ACC;
+
+	// Token: 0x04000F93 RID: 3987
+	public RgbMaskCtrl RMC;
+
+	// Token: 0x04000F94 RID: 3988
+	public RgbCtrl RC;
+
+	// Token: 0x04000F95 RID: 3989
+	public Glow Glow;
+
+	// Token: 0x04000F96 RID: 3990
+	public SoundCtrl SC;
+
+	// Token: 0x04000F97 RID: 3991
+	public UltrasController UC;
+
+	// Token: 0x04000F98 RID: 3992
+	public NJGMapItem MIT;
+
+	// Token: 0x04000F99 RID: 3993
+	public Transform tFFX;
+
+	// Token: 0x04000F9A RID: 3994
+	public Spray Spray;
+
+	// Token: 0x04000F9B RID: 3995
+	public CrateController CrateCtrl;
+
+	// Token: 0x04000F9C RID: 3996
+	public AudioListenerCtrl ALCtrl;
+
+	// Token: 0x04000F9D RID: 3997
+	public bool isPooled;
+
+	// Token: 0x04000F9E RID: 3998
+	public bool isFromPool;
+
+	// Token: 0x04000F9F RID: 3999
+	public string PoolGroup = string.Empty;
+
+	// Token: 0x04000FA0 RID: 4000
+	public string PoolName = string.Empty;
+
+	// Token: 0x04000FA1 RID: 4001
+	public int FromPoolCounter;
+
+	// Token: 0x04000FA2 RID: 4002
+	public int DisabledCounter;
+}

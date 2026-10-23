@@ -1,0 +1,555 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Text.RegularExpressions;
+using UnityEngine;
+
+// Token: 0x020002A7 RID: 679
+public class winAvatar : WIN
+{
+	// Token: 0x06001209 RID: 4617 RVA: 0x00088368 File Offset: 0x00086768
+	public override void Open(ArrayList Da)
+	{
+		this.CanChangeColor1 = true;
+		this.CanChangeColor2 = true;
+		this.CanChangeColor3 = true;
+		this.CanChangeColor4 = true;
+		this._Pickers = new Dictionary<string, uiColorPicker>();
+		this._Colors = new Dictionary<string, string>();
+		for (int i = 1; i <= 4; i++)
+		{
+			string text = "Color" + i;
+			Transform transform = this.winGO.transform.Find("ColorPicker" + i);
+			uiColorPicker component = transform.GetComponent<uiColorPicker>();
+			component.ID = text;
+			uiColorPicker uiColorPicker = component;
+			uiColorPicker.onColorChange = (Action<string, Color, string>)Delegate.Remove(uiColorPicker.onColorChange, new Action<string, Color, string>(this.OnColorChange));
+			uiColorPicker uiColorPicker2 = component;
+			uiColorPicker2.onColorChange = (Action<string, Color, string>)Delegate.Combine(uiColorPicker2.onColorChange, new Action<string, Color, string>(this.OnColorChange));
+			this._Pickers.Add(text, component);
+			this._Colors.Add(text, "FFFFFF");
+		}
+		ArrayList arrayList = (ArrayList)Da[2];
+		ArrayList arrayList2 = (ArrayList)Da[3];
+		UIGrid component2 = this.Grid.GetComponent<UIGrid>();
+		base.CleanGrid(component2);
+		string klasa = (string)arrayList[0];
+		string ciuch = (string)arrayList[2];
+		string ciuch2 = (string)arrayList[3];
+		string text2 = (string)arrayList[4];
+		string text3 = (string)arrayList[5];
+		string text4 = (string)arrayList[6];
+		string text5 = (string)arrayList[7];
+		this.mKlasa = klasa;
+		this._Colors["Color1"] = text2;
+		this._Colors["Color2"] = text3;
+		this._Colors["Color3"] = text4;
+		this._Colors["Color4"] = text5;
+		this.sCiuch1 = ciuch;
+		this.sCiuch2 = ciuch2;
+		this.AvatarsInfo = new Hashtable();
+		int count = arrayList2.Count;
+		for (int j = 0; j < count; j++)
+		{
+			ArrayList arrayList3 = (ArrayList)arrayList2[j];
+			string text6 = (string)arrayList3[0];
+			this.AvatarsInfo.Add(text6, arrayList3);
+			Transform transform2 = base.Add2Grid<Transform>(component2, this.ItemPrefab);
+			string assetName = "Avatar" + text6;
+			Texture2D texture2D = AssetsCtrl.get<Texture2D>("avatar", assetName);
+			if (texture2D != null)
+			{
+				Transform transform3 = transform2.Find("img");
+				if (transform3 != null)
+				{
+					UITexture component3 = transform3.GetComponent<UITexture>();
+					if (component3 != null)
+					{
+						component3.mainTexture = texture2D;
+					}
+				}
+			}
+			transform2.name = (j + 1).ToString();
+			Transform transform4 = transform2.Find("bt");
+			transform4.name = "bt" + text6;
+			transform2.gameObject.SetActive(true);
+		}
+		this.InitAvatar(klasa, ciuch, ciuch2, text2, text3, text4, text5);
+		this.isAfterUpdateData = true;
+		this.ItemPrefab.gameObject.SetActive(false);
+	}
+
+	// Token: 0x0600120A RID: 4618 RVA: 0x00088698 File Offset: 0x00086A98
+	private void InitAvatar(string klasa, string ciuch1, string ciuch2, string k1, string k2, string k3, string k4)
+	{
+		this._TimeDelayRotation = this.TimeDelayRotation;
+		this.CanChangeColor1 = true;
+		this.CanChangeColor2 = true;
+		this.CanChangeColor3 = true;
+		this.CanChangeColor4 = true;
+		this.aKlasa = klasa;
+		this._Colors["Color1"] = k1;
+		this._Colors["Color2"] = k2;
+		this._Colors["Color3"] = k3;
+		this._Colors["Color4"] = k4;
+		Spawner instance = Spawner.getInstance();
+		if (this.PlayerShop != null)
+		{
+			UnityEngine.Object.DestroyImmediate(this.PlayerShop.gameObject);
+		}
+		this.PlayerShop = null;
+		this.CamOnOff(true);
+		if (this.PlayerShop == null)
+		{
+			GameObject gameObject = AssetsCtrl.Spawn(klasa);
+			this.PlayerShop = gameObject.transform;
+			this.PlayerShop.position = new Vector3(0f, -100f, 0f);
+		}
+		this.PlayerShop.name = "PlayerShop";
+		this.PlayerShop.gameObject.layer = 9;
+		this.PlayerShop.SetChildLayer(9);
+		AvatarColorCtrl component = this.PlayerShop.GetComponent<AvatarColorCtrl>();
+		if (component != null)
+		{
+			component.SetColor(ciuch1, ciuch2, k1, k2, k3, k4);
+			this.CanChangeColor1 = component.canChangeColor1();
+			this.CanChangeColor2 = component.canChangeColor2();
+			this.CanChangeColor3 = component.canChangeColor3();
+			this.CanChangeColor4 = component.canChangeColor4();
+		}
+		else
+		{
+			this.CanChangeColor1 = false;
+			this.CanChangeColor2 = false;
+			this.CanChangeColor3 = false;
+			this.CanChangeColor4 = false;
+		}
+		this.UpdatePickers();
+		if (this._Pickers["Color1"])
+		{
+			this._Pickers["Color1"].SetColor(k1);
+		}
+		if (this._Pickers["Color2"])
+		{
+			this._Pickers["Color2"].SetColor(k2);
+		}
+		if (this._Pickers["Color3"])
+		{
+			this._Pickers["Color3"].SetColor(k3);
+		}
+		if (this._Pickers["Color4"])
+		{
+			this._Pickers["Color4"].SetColor(k4);
+		}
+		if (this.DemoPlayerController == null)
+		{
+			this.DemoPlayerController = AssetsCtrl.get<RuntimeAnimatorController>("animations", "DemoPlayerController");
+		}
+		this.PlayerShop.GetComponent<Animator>().runtimeAnimatorController = this.DemoPlayerController;
+		this.PlayerShop.rotation = Quaternion.Euler(0f, -35f, 0f);
+		bool enabled = !(klasa == this.mKlasa);
+		this.winGO.transform.Find("Preview").GetComponentInChildren<UILabel>().enabled = enabled;
+		this.PlayerShop.gameObject.SetActive(true);
+		ArrayList arrayList = (ArrayList)this.AvatarsInfo[klasa];
+		string str = (string)arrayList[0];
+		bool active = (bool)arrayList[1];
+		bool flag = (bool)arrayList[2];
+		bool flag2 = (bool)arrayList[3];
+		int num = (int)arrayList[4];
+		int num2 = (int)arrayList[5];
+		int num3 = (int)arrayList[6];
+		int num4 = (int)arrayList[7];
+		string text = (string)arrayList[8];
+		ArrayList all_SKINS = (ArrayList)arrayList[9];
+		UILabel component2 = base.transform.Find("Info").Find("LVL").GetComponent<UILabel>();
+		component2.text = ((num <= 0) ? string.Empty : ((string)base.UC.LNG["AvailableForFreeFromLvl"]).Replace("{lvl}", num.ToString()));
+		UILabel component3 = base.transform.Find("Info").Find("Wymagania").GetComponent<UILabel>();
+		component3.text = ((!(text != string.Empty)) ? string.Empty : ((string)base.UC.LNG["WymaganyAvatar"]).Replace("{Klasa}", "{lng_" + text + "}"));
+		string text2 = (string)base.UC.LNG["Hool_Desc_Actual"];
+		text2 = text2.Replace("{strength}", num3.ToString());
+		text2 = text2.Replace("{stamina}", num3.ToString());
+		string text3 = (num4 <= num3) ? string.Empty : ((string)base.UC.LNG["Hool_Desc_Incrase"]);
+		text3 = text3.Replace("{strength}", num4.ToString());
+		text3 = text3.Replace("{stamina}", num4.ToString());
+		Transform transform = base.transform.Find("Info");
+		base.STT(transform, "Name", "{lng_" + str + "}");
+		base.STT(transform, "Desc", text2 + "\n" + text3);
+		Transform transform2 = transform.Find("btSwitch");
+		Transform transform3 = transform.Find("btBuy");
+		Transform transform4 = transform.Find("btSell");
+		transform2.gameObject.SetActive(active);
+		transform3.gameObject.SetActive(flag);
+		transform4.gameObject.SetActive(flag2);
+		if (flag)
+		{
+			transform3.Find("Label").GetComponent<UILabel>().text = num2.ToString("N0") + "{Tokeny}";
+		}
+		if (flag2)
+		{
+			transform4.Find("Label").GetComponent<UILabel>().text = "{lng_Sell}\n" + num2.ToString("N0") + "{Tokeny}";
+		}
+		this.ALL_SKINS = all_SKINS;
+		this.CIUCH1 = ciuch1;
+		this.UpdateNav();
+		this.UpdateTorsSkin();
+		base.TranslateAll();
+		base.toFront();
+	}
+
+	// Token: 0x0600120B RID: 4619 RVA: 0x00088D20 File Offset: 0x00087120
+	public void UpdateNav()
+	{
+		if (this.Filtr.value.Length <= 0)
+		{
+			this.SKINS = this.ALL_SKINS;
+		}
+		else
+		{
+			this.SKINS = new ArrayList();
+			for (int i = 0; i < this.ALL_SKINS.Count; i++)
+			{
+				ArrayList arrayList = (ArrayList)this.ALL_SKINS[i];
+				string text = (string)arrayList[0];
+				if (text.ToLower().Contains(this.Filtr.value.ToLower()))
+				{
+					this.SKINS.Add(arrayList);
+				}
+				else if (base.TranslateExist("Skin" + text))
+				{
+					string text2 = base.Translate("Skin" + text);
+					if (text2.ToLower().Contains(this.Filtr.value.ToLower()))
+					{
+						this.SKINS.Add(arrayList);
+					}
+				}
+			}
+		}
+		this.SKIN_C = 0;
+		if (this.SKINS.Count > 0)
+		{
+			for (int j = 0; j < this.SKINS.Count; j++)
+			{
+				ArrayList arrayList2 = (ArrayList)this.SKINS[j];
+				if ((string)arrayList2[0] == this.CIUCH1)
+				{
+					this.SKIN_C = j;
+					break;
+				}
+			}
+		}
+		this.UpdateTorsSkin();
+	}
+
+	// Token: 0x0600120C RID: 4620 RVA: 0x00088EA0 File Offset: 0x000872A0
+	private void ActiveDisableSkinArrow(string a, bool b)
+	{
+		Transform transform = base.transform.Find("TorsSkins");
+		Transform transform2 = transform.Find(a);
+		transform2.gameObject.SetActive(b);
+	}
+
+	// Token: 0x0600120D RID: 4621 RVA: 0x00088ED4 File Offset: 0x000872D4
+	private void CamOnOff(bool b)
+	{
+		GameObject gameObject = GameObject.Find("ShopPlayerView");
+		Transform transform = gameObject.transform.Find("ShopCamera");
+		Camera component = transform.GetComponent<Camera>();
+		component.enabled = b;
+	}
+
+	// Token: 0x0600120E RID: 4622 RVA: 0x00088F0C File Offset: 0x0008730C
+	private void Update()
+	{
+		if (this.isAfterUpdateData)
+		{
+			this.AfterUpdateData();
+			this.isAfterUpdateData = false;
+		}
+		this._TimeDelayRotation -= Time.deltaTime;
+		if (this.PlayerShop != null && this._TimeDelayRotation < 0f)
+		{
+			this.PlayerShop.RotateAround(Vector3.zero, Vector3.up, 20f * Time.deltaTime);
+		}
+	}
+
+	// Token: 0x0600120F RID: 4623 RVA: 0x00088F84 File Offset: 0x00087384
+	public override void AfterClose()
+	{
+		this.CamOnOff(false);
+		if (this.PlayerShop != null)
+		{
+			UnityEngine.Object.DestroyImmediate(this.PlayerShop.gameObject);
+			this.PlayerShop = null;
+		}
+	}
+
+	// Token: 0x06001210 RID: 4624 RVA: 0x00088FB8 File Offset: 0x000873B8
+	public void AfterUpdateData()
+	{
+		UIGrid component = this.Grid.GetComponent<UIGrid>();
+		component.Reposition();
+		UIScrollView component2 = this.Scroll.GetComponent<UIScrollView>();
+		component2.ResetPosition();
+	}
+
+	// Token: 0x06001211 RID: 4625 RVA: 0x00088FE9 File Offset: 0x000873E9
+	private void OnColorChange(string id, Color col, string hex)
+	{
+		this._Colors[id] = hex;
+		this.OnColorChange();
+	}
+
+	// Token: 0x06001212 RID: 4626 RVA: 0x00089000 File Offset: 0x00087400
+	public void OnColorChange()
+	{
+		AvatarColorCtrl component = this.PlayerShop.GetComponent<AvatarColorCtrl>();
+		if (component != null)
+		{
+			component.SetColor(this.sCiuch1, this.sCiuch2, this._Colors["Color1"], this.CanChangeColor1, this._Colors["Color2"], this.CanChangeColor2, this._Colors["Color3"], this.CanChangeColor3, this._Colors["Color4"], this.CanChangeColor4);
+		}
+	}
+
+	// Token: 0x06001213 RID: 4627 RVA: 0x00089090 File Offset: 0x00087490
+	public void BT_CHANGE_COLOR()
+	{
+		base.Send(new ArrayList
+		{
+			"Avatar",
+			"ChangeColor",
+			this._Colors["Color1"],
+			this._Colors["Color2"],
+			this._Colors["Color3"],
+			this._Colors["Color4"]
+		}, true);
+	}
+
+	// Token: 0x06001214 RID: 4628 RVA: 0x00089120 File Offset: 0x00087520
+	public void BT_SWITCH_AVATAR()
+	{
+		string name = UICamera.hoveredObject.transform.name;
+		base.Send(new ArrayList
+		{
+			"Avatar",
+			"Switch",
+			this.aKlasa
+		}, true);
+	}
+
+	// Token: 0x06001215 RID: 4629 RVA: 0x00089170 File Offset: 0x00087570
+	public void BT_BUY_AVATAR()
+	{
+		string name = UICamera.hoveredObject.transform.name;
+		base.Send(new ArrayList
+		{
+			"Avatar",
+			"Buy",
+			this.aKlasa
+		}, true);
+	}
+
+	// Token: 0x06001216 RID: 4630 RVA: 0x000891C0 File Offset: 0x000875C0
+	public void BT_SELL_AVATAR()
+	{
+		string name = UICamera.hoveredObject.transform.name;
+		base.Send(new ArrayList
+		{
+			"Avatar",
+			"Sell",
+			this.aKlasa
+		}, true);
+	}
+
+	// Token: 0x06001217 RID: 4631 RVA: 0x00089210 File Offset: 0x00087610
+	public void BT_SHOW_AVATAR()
+	{
+		string name = UICamera.hoveredObject.transform.name;
+		string klasa = Regex.Replace(name, "bt", string.Empty);
+		this.InitAvatar(klasa, "Default", "Default", this._Colors["Color1"], this._Colors["Color2"], this._Colors["Color3"], this._Colors["Color4"]);
+	}
+
+	// Token: 0x06001218 RID: 4632 RVA: 0x00089290 File Offset: 0x00087690
+	private void UpdateTorsSkin()
+	{
+		bool active = this.ALL_SKINS.Count > 1;
+		Transform transform = base.transform.Find("TorsSkins");
+		transform.gameObject.SetActive(active);
+		this.SkinCounter.text = ((this.SKINS.Count <= 0) ? "-" : ((this.SKIN_C + 1).ToString() + " / " + this.SKINS.Count));
+		this.ActiveDisableSkinArrow("LeftArrow", this.SKIN_C > 0);
+		this.ActiveDisableSkinArrow("RightArrow", this.SKIN_C < this.SKINS.Count - 1);
+		if (this.SKINS.Count <= 0)
+		{
+			return;
+		}
+		ArrayList arrayList = (ArrayList)this.SKINS[this.SKIN_C];
+		string text = (string)arrayList[0];
+		bool active2 = (bool)arrayList[1];
+		bool flag = (bool)arrayList[2];
+		int num = (int)arrayList[3];
+		this.CanChangeColor1 = (bool)arrayList[4];
+		this.CanChangeColor2 = (bool)arrayList[5];
+		this.CanChangeColor3 = (bool)arrayList[6];
+		this.CanChangeColor4 = (bool)arrayList[7];
+		this.UpdatePickers();
+		this.sCiuch1 = text;
+		AvatarColorCtrl component = this.PlayerShop.GetComponent<AvatarColorCtrl>();
+		if (component != null)
+		{
+			component.SetColor(this.sCiuch1, this.sCiuch2, this._Colors["Color1"], this.CanChangeColor1, this._Colors["Color2"], this.CanChangeColor2, this._Colors["Color3"], this.CanChangeColor3, this._Colors["Color4"], this.CanChangeColor4);
+		}
+		this.PlayerShop.rotation = Quaternion.Euler(0f, -35f, 0f);
+		Transform transform2 = transform.Find("btBuy");
+		Transform transform3 = transform.Find("btSwitch");
+		transform2.gameObject.SetActive(flag);
+		transform3.gameObject.SetActive(active2);
+		if (base.TranslateExist("Skin" + text))
+		{
+			text = "{lng_Skin" + text + "}";
+		}
+		base.STT(transform, "Nazwa", text);
+		if (flag)
+		{
+			transform2.Find("Label").GetComponent<UILabel>().text = num.ToString("N0") + "{Tokeny}";
+		}
+		base.TranslateAll();
+	}
+
+	// Token: 0x06001219 RID: 4633 RVA: 0x00089560 File Offset: 0x00087960
+	public void UpdatePickers()
+	{
+		if (this._Pickers["Color1"])
+		{
+			this._Pickers["Color1"].SetActive(this.CanChangeColor1);
+		}
+		if (this._Pickers["Color2"])
+		{
+			this._Pickers["Color2"].SetActive(this.CanChangeColor2);
+		}
+		if (this._Pickers["Color3"])
+		{
+			this._Pickers["Color3"].SetActive(this.CanChangeColor3);
+		}
+		if (this._Pickers["Color4"])
+		{
+			this._Pickers["Color4"].SetActive(this.CanChangeColor4);
+		}
+	}
+
+	// Token: 0x0600121A RID: 4634 RVA: 0x00089641 File Offset: 0x00087A41
+	public void BT_SKIN_LEFT_ARROW()
+	{
+		if (this.SKIN_C > 0)
+		{
+			this.SKIN_C--;
+		}
+		this.UpdateTorsSkin();
+	}
+
+	// Token: 0x0600121B RID: 4635 RVA: 0x00089663 File Offset: 0x00087A63
+	public void BT_SKIN_RIGHT_ARROW()
+	{
+		if (this.SKINS.Count - 1 > this.SKIN_C)
+		{
+			this.SKIN_C++;
+		}
+		this.UpdateTorsSkin();
+	}
+
+	// Token: 0x0600121C RID: 4636 RVA: 0x00089694 File Offset: 0x00087A94
+	public void BT_BUY_TORS_SKIN()
+	{
+		base.Send(new ArrayList
+		{
+			"Avatar",
+			"BuySkin1",
+			this.aKlasa,
+			this.sCiuch1
+		}, true);
+	}
+
+	// Token: 0x0600121D RID: 4637 RVA: 0x000896E4 File Offset: 0x00087AE4
+	public void BT_SWITCH_TORS_SKIN()
+	{
+		base.Send(new ArrayList
+		{
+			"Avatar",
+			"SwitchSkin1",
+			this.aKlasa,
+			this.sCiuch1
+		}, true);
+	}
+
+	// Token: 0x040010D1 RID: 4305
+	public Transform Scroll;
+
+	// Token: 0x040010D2 RID: 4306
+	public Transform Grid;
+
+	// Token: 0x040010D3 RID: 4307
+	public Transform ItemPrefab;
+
+	// Token: 0x040010D4 RID: 4308
+	public UIInput Filtr;
+
+	// Token: 0x040010D5 RID: 4309
+	public UILabel SkinCounter;
+
+	// Token: 0x040010D6 RID: 4310
+	public string sCiuch1;
+
+	// Token: 0x040010D7 RID: 4311
+	public string sCiuch2;
+
+	// Token: 0x040010D8 RID: 4312
+	public string mKlasa;
+
+	// Token: 0x040010D9 RID: 4313
+	public string aKlasa;
+
+	// Token: 0x040010DA RID: 4314
+	private Transform PlayerShop;
+
+	// Token: 0x040010DB RID: 4315
+	private Hashtable AvatarsInfo;
+
+	// Token: 0x040010DC RID: 4316
+	protected bool isAfterUpdateData;
+
+	// Token: 0x040010DD RID: 4317
+	private bool CanChangeColor1 = true;
+
+	// Token: 0x040010DE RID: 4318
+	private bool CanChangeColor2 = true;
+
+	// Token: 0x040010DF RID: 4319
+	private bool CanChangeColor3 = true;
+
+	// Token: 0x040010E0 RID: 4320
+	private bool CanChangeColor4 = true;
+
+	// Token: 0x040010E1 RID: 4321
+	private Dictionary<string, uiColorPicker> _Pickers = new Dictionary<string, uiColorPicker>();
+
+	// Token: 0x040010E2 RID: 4322
+	private Dictionary<string, string> _Colors = new Dictionary<string, string>();
+
+	// Token: 0x040010E3 RID: 4323
+	private RuntimeAnimatorController DemoPlayerController;
+
+	// Token: 0x040010E4 RID: 4324
+	private ArrayList ALL_SKINS = new ArrayList();
+
+	// Token: 0x040010E5 RID: 4325
+	private ArrayList SKINS = new ArrayList();
+
+	// Token: 0x040010E6 RID: 4326
+	private int SKIN_C;
+
+	// Token: 0x040010E7 RID: 4327
+	private string CIUCH1;
+
+	// Token: 0x040010E8 RID: 4328
+	private float _TimeDelayRotation;
+
+	// Token: 0x040010E9 RID: 4329
+	private float TimeDelayRotation = 3f;
+}

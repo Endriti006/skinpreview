@@ -1,0 +1,148 @@
+using System;
+using System.Globalization;
+using UnityEngine;
+
+// Token: 0x02000289 RID: 649
+public class RgbMaskCtrl : MonoBehaviour
+{
+	// Token: 0x06001166 RID: 4454 RVA: 0x00083DEF File Offset: 0x000821EF
+	private void Awake()
+	{
+		if (this.Mesh == null)
+		{
+			this.Mesh = base.transform;
+		}
+	}
+
+	// Token: 0x1700023B RID: 571
+	// (get) Token: 0x06001167 RID: 4455 RVA: 0x00083E10 File Offset: 0x00082210
+	private Renderer R
+	{
+		get
+		{
+			if (this._R == null)
+			{
+				if (this.Mesh == null)
+				{
+					this.Mesh = base.transform;
+				}
+				this._R = this.Mesh.GetComponent<Renderer>();
+			}
+			return this._R;
+		}
+	}
+
+	// Token: 0x06001168 RID: 4456 RVA: 0x00083E62 File Offset: 0x00082262
+	private void Start()
+	{
+	}
+
+	// Token: 0x06001169 RID: 4457 RVA: 0x00083E64 File Offset: 0x00082264
+	public void SetCiuch1(string hex)
+	{
+		AvatarColorCtrl component = base.GetComponent<AvatarColorCtrl>();
+		if (component != null && !component.canChangeColor1() && hex != "ffffff")
+		{
+			return;
+		}
+		this.SetHexColor(this.MaterialNrColor1, this.Ciuch1, hex);
+	}
+
+	// Token: 0x0600116A RID: 4458 RVA: 0x00083EB4 File Offset: 0x000822B4
+	public void SetCiuch2(string hex)
+	{
+		AvatarColorCtrl component = base.GetComponent<AvatarColorCtrl>();
+		if (component != null && !component.canChangeColor2() && hex != "ffffff")
+		{
+			return;
+		}
+		this.SetHexColor(this.MaterialNrColor2, this.Ciuch2, hex);
+	}
+
+	// Token: 0x0600116B RID: 4459 RVA: 0x00083F04 File Offset: 0x00082304
+	public void SetCiuch3(string hex)
+	{
+		AvatarColorCtrl component = base.GetComponent<AvatarColorCtrl>();
+		if (component != null && !component.canChangeColor3() && hex != "ffffff")
+		{
+			return;
+		}
+		this.SetHexColor(this.MaterialNrColor3, this.Ciuch3, hex);
+	}
+
+	// Token: 0x0600116C RID: 4460 RVA: 0x00083F54 File Offset: 0x00082354
+	public void SetCiuch4(string hex)
+	{
+		AvatarColorCtrl component = base.GetComponent<AvatarColorCtrl>();
+		if (component != null && !component.canChangeColor4() && hex != "ffffff")
+		{
+			return;
+		}
+		this.SetHexColor(this.MaterialNrColor4, this.Ciuch4, hex);
+	}
+
+	// Token: 0x0600116D RID: 4461 RVA: 0x00083FA4 File Offset: 0x000823A4
+	public void SetHexColor(int MaterialNrColor, string s, string hex)
+	{
+		if (this.R == null)
+		{
+			Debug.LogError("RgbMaskCtrl R == null, " + base.transform.parent.parent.name);
+			return;
+		}
+		this.SetColor(MaterialNrColor, s, this.HexToColor(hex));
+	}
+
+	// Token: 0x0600116E RID: 4462 RVA: 0x00083FF6 File Offset: 0x000823F6
+	public void SetColor(int MaterialNrColor, string s, Color c)
+	{
+		if (this.R == null)
+		{
+			Debug.LogWarning("RgbMaskCtrl R == null");
+			return;
+		}
+		if (MaterialNrColor < 0)
+		{
+			return;
+		}
+		this.R.materials[MaterialNrColor].SetColor(s, c);
+	}
+
+	// Token: 0x0600116F RID: 4463 RVA: 0x00084030 File Offset: 0x00082430
+	private Color HexToColor(string hex)
+	{
+		byte r = byte.Parse(hex.Substring(0, 2), NumberStyles.HexNumber);
+		byte g = byte.Parse(hex.Substring(2, 2), NumberStyles.HexNumber);
+		byte b = byte.Parse(hex.Substring(4, 2), NumberStyles.HexNumber);
+		return new Color32(r, g, b, byte.MaxValue);
+	}
+
+	// Token: 0x04000FEE RID: 4078
+	public Transform Mesh;
+
+	// Token: 0x04000FEF RID: 4079
+	private Renderer _R;
+
+	// Token: 0x04000FF0 RID: 4080
+	public int MaterialNrColor1;
+
+	// Token: 0x04000FF1 RID: 4081
+	public int MaterialNrColor2;
+
+	// Token: 0x04000FF2 RID: 4082
+	public int MaterialNrColor3;
+
+	// Token: 0x04000FF3 RID: 4083
+	public int MaterialNrColor4;
+
+	// Token: 0x04000FF4 RID: 4084
+	public string Ciuch1 = "_ColorR";
+
+	// Token: 0x04000FF5 RID: 4085
+	public string Ciuch2 = "_ColorG";
+
+	// Token: 0x04000FF6 RID: 4086
+	public string Ciuch3 = "_ColorB";
+
+	// Token: 0x04000FF7 RID: 4087
+	public string Ciuch4 = "_ColorA";
+}

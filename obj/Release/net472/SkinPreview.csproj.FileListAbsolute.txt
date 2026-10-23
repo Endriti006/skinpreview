@@ -1,0 +1,9 @@
+C:\Users\endri\Desktop\New folder (6)\skinpreview\obj\Release\net472\SkinPreview.csproj.AssemblyReference.cache
+C:\Users\endri\Desktop\New folder (6)\skinpreview\obj\Release\net472\SkinPreview.GeneratedMSBuildEditorConfig.editorconfig
+C:\Users\endri\Desktop\New folder (6)\skinpreview\obj\Release\net472\SkinPreview.AssemblyInfoInputs.cache
+C:\Users\endri\Desktop\New folder (6)\skinpreview\obj\Release\net472\SkinPreview.AssemblyInfo.cs
+C:\Users\endri\Desktop\New folder (6)\skinpreview\obj\Release\net472\SkinPreview.csproj.CoreCompileInputs.cache
+C:\Users\endri\Desktop\New folder (6)\skinpreview\bin\Release\net472\SkinPreview.dll
+C:\Users\endri\Desktop\New folder (6)\skinpreview\bin\Release\net472\SkinPreview.pdb
+C:\Users\endri\Desktop\New folder (6)\skinpreview\obj\Release\net472\SkinPreview.dll
+C:\Users\endri\Desktop\New folder (6)\skinpreview\obj\Release\net472\SkinPreview.pdb
